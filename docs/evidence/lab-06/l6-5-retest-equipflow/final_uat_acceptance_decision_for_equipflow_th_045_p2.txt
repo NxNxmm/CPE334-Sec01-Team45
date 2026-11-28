@@ -1,0 +1,29 @@
+[CPE334 Lab 6 — Part D Independent Retest & Final Sprint 1 Acceptance Decision]
+Product Team: TH-045_P2 (EquipFlow — Norawit Mahaprom 67070501026, Pawarisa Thongchua 67070501032)
+Independent UAT Team: TH-017 (2 auan — Kamonnat Seetakhai 67070501001, Benyapha Rattanakhunodom 67070501030)
+
+1) Tested Release & Revision Verified:
+- Live URL: https://equipflow-ddqo5fpv2a-as.a.run.app
+- Active Cloud Run Revision: equipflow-00010-czr (100% traffic)
+- Main Release Commit SHA: 0ecf793e1b3e849cb483dec133dd5623768874be
+- Previous Baseline Revision: equipflow-00009-kns
+- Retest & Closure Date/Time (ICT): 28 November 2026 (22:55–23:03 ICT)
+- Independent Testers: Benyapha Rattanakhunodom (67070501030) & Kamonnat Seetakhai (67070501001)
+
+2) Non-Destructive Retest & Sanity Check Outcomes (All PASS):
+- DEF-EF-01 (Issue #52 — UAT-EF-04 Borrower /custodian/desk Route Guard): PASS
+  * Navigating to /custodian/desk as BORROWER_FREE (Student Borrower Two) normalized the URL back to /, kept the Borrower Catalog active (My Active Items: 2 / 3) without mounting the Custodian Desk, and rendered the dismissible unauthorized alert banner: "Unauthorized access: /custodian/desk is restricted to Custodian accounts. You have been redirected to the Borrower Catalog."
+  * Supporting Evidence: EV-TH017-R01.jpg
+
+- DEF-EF-02 (Issue #53 — UAT-EF-06 My Requests Status Separation): PASS
+  * Under BORROWER_FREE -> My Requests & Active Loans, Personal Borrowing Quota remained 2 / 3 Items Active with Active Loans (2), Pending Requests (0) displayed "No pending borrowing requests.", and both approved requests (CPE-RPI-001 from Run ID: R01 and CPE-RPI-002) appeared separately under Request History (2) with green "✓ Approved" badges.
+  * Supporting Evidence: EV-TH017-R02.png
+
+- CUSTODIAN Regression Sanity Check: PASS
+  * Signing in as CUSTODIAN_STAFF (CPE Lab Custodian) and visiting /custodian/desk loaded the Custodian Triage & Checkout Desk normally, showing Pending Requests (2) and Active Loans Monitor (3) intact with zero regression.
+  * Supporting Evidence: EV-TH017-R03.jpg
+
+3) Official Final Sprint 1 UAT Acceptance Decision:
+- Decision: "Accepted"
+- Accepted Version: EquipFlow Sprint 1 — Revision equipflow-00010-czr / Commit 0ecf793e1b3e849cb483dec133dd5623768874be
+- Rationale: All 6 original Sprint 1 UAT cases passed on the baseline, both reported minor UI defects (DEF-EF-01, DEF-EF-02) have been resolved and independently verified on revision equipflow-00010-czr, and zero defects remain open.
