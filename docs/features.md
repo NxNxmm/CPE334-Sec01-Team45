@@ -3,8 +3,8 @@
 ## CPE Equipment & Hardware Inventory and Borrowing System (EquipFlow)
 
 **Document ID:** `FEAT-01`  
-**Version:** `1.1.0`  
-**Status:** Approved
+**Version:** `1.2.0` (Lab 7 Maintenance Revision `#57` / `#58`)  
+**Status:** Approved (Maintained Sprint 1 Revision Proposed)
 **Deliverable:** Project Deliverable 1 — Part B  
 
 ---
@@ -18,9 +18,9 @@ The EquipFlow platform is partitioned into eight (8) discrete functional feature
 | **F-01** | **Authentication, Session, and Role Identity** | User login, JWT Bearer token issuance, current user identity (`/api/v1/auth/me`), server-side logout invalidation (`/api/v1/auth/logout`), password hashing, and role route guards. | **Sprint 1** | All Actors | None |
 | **F-02** | **Serialized Equipment Catalog** | Browsing and viewing serialized equipment assets (`/api/v1/items`), specifications, and reproducible seed data. Custodian catalog editing added in Sprint 2. | **Sprint 1** (Core)<br>**Sprint 2** (Manage) | All Actors | `F-01` |
 | **F-03** | **Borrower Request Submission & Personal History** | Student self-service interface to request available hardware (`POST /api/v1/requests`), enforce combined active quota ($\le 3$), prevent cross-user leakage, and view personal requests/loans (`GET /api/v1/requests/my`). | **Sprint 1** | Borrower | `F-01`, `F-02` |
-| **F-04** | **Custodian Counter Checkout & Exclusive Allocation** | Custodian triage interface (`GET /api/v1/custodian/requests`), verifying requests, executing checkout of reserved items (`POST /api/v1/custodian/checkouts`), saving 7-day due date, and preventing concurrent collisions. Walk-in checkouts in Sprint 2. | **Sprint 1** (Core)<br>**Sprint 2** (Walk-in) | Custodian | `F-01`, `F-02`, `F-03` |
+| **F-04** | **Custodian Counter Checkout & Exclusive Allocation** | Custodian triage interface (`GET /api/v1/custodian/requests`), verifying requests, executing checkout of reserved items (`POST /api/v1/custodian/checkouts`), computing category-based/custodian-bounded `dueDate`, and preventing concurrent collisions. Walk-in checkouts in Sprint 2. | **Sprint 1** (Core)<br>**Sprint 2** (Walk-in) | Custodian | `F-01`, `F-02`, `F-03` |
 | **F-05** | **Equipment Return & Condition Assessment** | Custodian workflow to process equipment returns (`POST /api/v1/custodian/returns`), inspect physical condition, record notes, close active loans, and restore asset availability. | **Sprint 2** | Custodian | `F-04` |
-| **F-06** | **Due Date Enforcement & Overdue Tracking** | Overdue processing engine evaluating persisted 7-day `dueDate`, dynamically flagging overdue accounts, and warning borrowers/custodians. | **Sprint 2** | All Actors | `F-04` |
+| **F-06** | **Due Date Enforcement & Overdue Tracking** | Overdue processing engine evaluating persisted `dueDate` (set under `BR-05` category policy), dynamically flagging overdue accounts, and warning borrowers/custodians. | **Sprint 2** | All Actors | `F-04` |
 | **F-07** | **Catalog Filtering, Full-Text Search & Category Navigation** | Rich search and filter capabilities across categories, tags, brands, and availability statuses with optimized query performance. | **Sprint 2** | All Actors | `F-02` |
 | **F-08** | **Inventory Audit History & Custodial Reporting** | Append-only historical audit logging for all status changes, damage logging, utilization summaries, and compliance reporting. | **Sprint 3** | Custodian | `F-04`, `F-05`, `F-06` |
 
@@ -41,7 +41,7 @@ The EquipFlow platform is partitioned into eight (8) discrete functional feature
 
 ### F-02: Serialized Equipment Catalog
 
-* **Scope in Sprint 1:** Read-only catalog endpoints `GET /api/v1/items` and `GET /api/v1/items/:id` showing asset tag, equipment name, model, category, serial number, and status (`AVAILABLE`, `RESERVED`, `CHECKED_OUT`, `MAINTENANCE`). Seeding script for reproducible demo data.
+* **Scope in Sprint 1 (Maintained in Lab 7):** Read-only catalog endpoints `GET /api/v1/items` and `GET /api/v1/items/:id` showing asset tag, equipment name, model, category, serial number, status (`AVAILABLE`, `RESERVED`, `CHECKED_OUT`, `MAINTENANCE`), and additive category `loanPolicy` (`defaultDays`, `minDays`, `maxDays`). Seeding script for reproducible demo data.
 * **Scope in Sprint 2:** Custodian catalog administration (`POST /api/v1/custodian/items`, `PATCH /api/v1/custodian/items/:id/status` for marking maintenance/retired).
 * **Mapped Requirements:** `FR-05`, `FR-06`, `FR-07`, `FR-08`, `BR-01`, `NFR-05`.
 * **Verification Approach:** API endpoint tests for `/api/v1/items`; Playwright UI tests verifying catalog table rendering and availability badges.
@@ -60,14 +60,14 @@ The EquipFlow platform is partitioned into eight (8) discrete functional feature
 
 ### F-04: Custodian Counter Checkout & Exclusive Allocation
 
-* **Scope in Sprint 1:**
-  * Endpoint `GET /api/v1/custodian/requests` lists pending borrow requests.
-  * Custodian records checkout via `POST /api/v1/custodian/checkouts` with payload `{ requestId: string, checkoutNotes?: string }`.
-  * **State Validation:** Backend validates that the referenced request is `PENDING` and the associated item is currently `RESERVED` for this specific request (`BR-01`).
+* **Scope in Sprint 1 (Maintained in Lab 7):**
+  * Endpoint `GET /api/v1/custodian/requests` lists pending borrow requests (including each item's category `loanPolicy: { defaultDays, minDays, maxDays }`).
+  * Custodian records checkout via `POST /api/v1/custodian/checkouts` with payload `{ requestId: string, checkoutNotes?: string, loanDurationDays?: number }`.
+  * **State Validation:** Backend validates that the referenced request is `PENDING` and the associated item is currently `RESERVED` for this specific request (`BR-01`), and validates `loanDurationDays` against category policy bounds (`1..maxDays`, returning HTTP 400 `INVALID_LOAN_DURATION` if invalid).
   * **Atomic State Transition:** Executed inside `prisma.$transaction`:
     1. Update item status to `CHECKED_OUT`.
     2. Update request status to `APPROVED`.
-    3. Create `Loan` record storing `checkedOutAt = now()`, `dueDate = now() + 7 days` (`BR-05`), and `custodianId = authenticatedUserId` (`BR-08`).
+    3. Create `Loan` record storing `checkedOutAt = now()`, `dueDate = checkedOutAt + loanDurationDays days` (defaulting to category `defaultDays` under `BR-05`: `Measurement=3`, `FPGA=5`, `Microcontrollers/Fallback=7`), and `custodianId = authenticatedUserId` (`BR-08`).
   * **Conflict Prevention:** If a duplicate checkout attempt occurs, the atomic transaction detects the changed state and rejects the second call with HTTP 409 Conflict (`BR-02`, `NFR-03`).
   * **Role Restriction:** Rejects non-custodian callers with HTTP 403 Forbidden (`BR-03`).
 * **Scope in Sprint 2:** Direct walk-in checkout (`POST /api/v1/custodian/checkouts/walk-in`) without prior web reservation (`FR-15`) and request rejection (`POST /api/v1/custodian/requests/:id/reject` - `FR-16`).
