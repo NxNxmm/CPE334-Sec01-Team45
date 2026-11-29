@@ -1,52 +1,52 @@
 EquipFlow Sprint 2 & Sprint 3 Phase 1 — TDD GREEN Verification Evidence
 ===========================================================================
-Date (UTC): 2026-11-29T16:51:44Z
+Date (UTC): 2026-11-29T17:09:29Z
 Branch: feat/sprint2-3-delivery
 Base Contract Commit: e584f94 (PR #67/#69: SPEC-S2-S3 v1.0.2, STS-S2-S3 v1.0.2)
 TDD RED Commit: 4572977
-Tested Source Tree: Commit 71930f7 + deterministic 2nd-write rollback test on server/tests/sprint-2/sprint2-3.api.test.ts (production application code under server/src/ and client/src/ identical to 71930f7)
+Tested Source Tree: Commit 534b1e5 + deterministic post-first-write sync hook in CustodianService.expireStaleRequests (server/src/services/custodian.service.ts), Loan FOR UPDATE in processReturn, zero-sleep 2nd-write rollback test (server/tests/sprint-2/sprint2-3.api.test.ts), and synchronized baseline docs (SRS/SDS/Traceability/STS/README)
 Linked Implementation Issue: #68 (Remains open until reviewed release to main and live Cloud Run verification)
 
 1) Build Verification (`npm run build`)
 Result: PASSED (exit 0)
  > ✓ Generated Prisma Client (v6.19.3)
- > ✓ 33 modules transformed · built in 664ms (client/dist)
+ > ✓ 33 modules transformed · built in 660ms (client/dist)
  > tsc -p tsconfig.json -> exit 0 (server/dist)
 
 2) Server Integration & Domain Suite (`npm test`, isolated PostgreSQL equipflow_test on localhost:5433)
-Result: PASSED (exit 0, 8.68s)
+Result: PASSED (exit 0, 8.77s)
 Test Files: 6 passed (6)
 Tests:      68 passed (68) | 0 failed | 0 skipped
- > ✓ tests/sprint-1/health.api.test.ts (11 tests) 62ms
- > ✓ tests/sprint-1/catalog.api.test.ts (6 tests) 636ms
- > ✓ tests/sprint-1/requests.api.test.ts (7 tests) 1086ms
- > ✓ tests/sprint-1/checkout.api.test.ts (12 tests) 1263ms
- > ✓ tests/sprint-1/auth.api.test.ts (13 tests) 2466ms
- > ✓ tests/sprint-2/sprint2-3.api.test.ts (19 tests) 2524ms
+ > ✓ tests/sprint-1/health.api.test.ts (11 tests) 70ms
+ > ✓ tests/sprint-1/catalog.api.test.ts (6 tests) 691ms
+ > ✓ tests/sprint-1/requests.api.test.ts (7 tests) 1157ms
+ > ✓ tests/sprint-1/checkout.api.test.ts (12 tests) 1379ms
+ > ✓ tests/sprint-1/auth.api.test.ts (13 tests) 2533ms
+ > ✓ tests/sprint-2/sprint2-3.api.test.ts (19 tests) 2509ms
  >   ✓ API-S2-03 concurrent overlapping status edits serialize under FOR UPDATE and audit chained transitions
- >   ✓ API-S2-10B: serializes quota across independent DB clients via SELECT FOR UPDATE and across HTTP request/walk-in 363ms
+ >   ✓ API-S2-10B: serializes quota across independent DB clients via SELECT FOR UPDATE and across HTTP request/walk-in 392ms
  >   ✓ API-S2-10C: normal checkout conversion overlapping new admission counts quota consistently from one snapshot
- >   ✓ API-S2-15: enforces fixed-clock 48h boundaries, rollout fixture protection, read-only catalog, concurrent races, AND deterministic 2nd-write rollback (item RESERVED->AVAILABLE rolled back when BorrowRequest PENDING->EXPIRED fails) 534ms
+ >   ✓ API-S2-15: enforces fixed-clock 48h boundaries, rollout fixture protection, read-only catalog, concurrent races, AND deterministic post-first-write sync-hook 2nd-write rollback (onItemUpdatedBeforeRequestUpdate count===1 -> competing CANCELLED -> rollback item RESERVED, 0 REQUEST_EXPIRED audit rows) 424ms
 
 3) Client UI Component Suite (`npm run test:client`)
-Result: PASSED (exit 0)
+Result: PASSED (exit 0, 5.44s)
 Test Files: 6 passed (6)
 Tests:      30 passed (30) | 0 failed | 0 skipped
- > ✓ tests/sprint-1/AppAccessControl.test.tsx (3 tests) 231ms
- > ✓ tests/sprint-1/MyRequests.test.tsx (5 tests) 279ms
- > ✓ tests/sprint-1/CustodianDesk.test.tsx (5 tests) 429ms
- > ✓ tests/sprint-2/sprint2-3.ui.test.tsx (5 tests) 458ms
- > ✓ tests/sprint-1/Login.test.tsx (4 tests) 344ms
- > ✓ tests/sprint-1/Catalog.test.tsx (8 tests) 391ms
+ > ✓ tests/sprint-1/AppAccessControl.test.tsx (3 tests) 202ms
+ > ✓ tests/sprint-1/MyRequests.test.tsx (5 tests) 245ms
+ > ✓ tests/sprint-1/Login.test.tsx (4 tests) 306ms
+ > ✓ tests/sprint-1/Catalog.test.tsx (8 tests) 387ms
+ > ✓ tests/sprint-1/CustodianDesk.test.tsx (5 tests) 404ms
+ > ✓ tests/sprint-2/sprint2-3.ui.test.tsx (5 tests) 426ms
 
 4) Full Playwright End-to-End & Responsive Regression (`npm run test:e2e`, Chromium on localhost:5433)
-Result: PASSED (exit 0, 18.8s)
+Result: PASSED (exit 0, 18.7s)
 Tests: 8 passed (8) | 0 failed | 0 skipped
- > ok 1 [chromium] › e2e/sprint-1/access-control.spec.ts:12:3 › E2E-01-03: Enforces 401 on unauthenticated access and 403 FORBIDDEN_ROLE (1.0s)
+ > ok 1 [chromium] › e2e/sprint-1/access-control.spec.ts:12:3 › E2E-01-03: Enforces 401 on unauthenticated access and 403 FORBIDDEN_ROLE (918ms)
  > ok 2 [chromium] › e2e/sprint-1/domain-journey.spec.ts:96:3 › E2E-01-01: Borrower logs in, requests Measurement item, Custodian checks out with 3-day default (1.7s)
- > ok 3 [chromium] › e2e/sprint-1/domain-journey.spec.ts:193:3 › E2E-07-01: Custodian applies bounded 5-day override for Measurement equipment (1.4s)
+ > ok 3 [chromium] › e2e/sprint-1/domain-journey.spec.ts:193:3 › E2E-07-01: Custodian applies bounded 5-day override for Measurement equipment (1.3s)
  > ok 4 [chromium] › e2e/sprint-1/layout-a11y.spec.ts:12:3 › E2E-01-04: Zero horizontal scroll across 375px, 768px, and 1280px viewports & focus rings (1.4s)
- > ok 5 [chromium] › e2e/sprint-1/rejection-rules.spec.ts:101:3 › E2E-01-02: Disables occupied equipment and surfaces rejection banner on conflict (598ms)
- > ok 6 [chromium] › e2e/sprint-2/sprint2-3.spec.ts:117:3 › E2E-S2-01: Borrower searches catalog, submits request, cancels own pending request, and views overdue badge (996ms)
- > ok 7 [chromium] › e2e/sprint-2/sprint2-3.spec.ts:169:3 › E2E-S2-02: Custodian performs walk-in checkout, processes return, adds inventory item, and inspects Audit History (1.5s)
- > ok 8 [chromium] › e2e/sprint-2/sprint2-3.spec.ts:215:3 › E2E-S2-03: Zero horizontal overflow across 375px, 768px, and 1280px viewports on Sprint 2 views (1.0s)
+ > ok 5 [chromium] › e2e/sprint-1/rejection-rules.spec.ts:101:3 › E2E-01-02: Disables occupied equipment and surfaces rejection banner on conflict (652ms)
+ > ok 6 [chromium] › e2e/sprint-2/sprint2-3.spec.ts:117:3 › E2E-S2-01: Borrower searches catalog, submits request, cancels own pending request, and views overdue badge (1.2s)
+ > ok 7 [chromium] › e2e/sprint-2/sprint2-3.spec.ts:169:3 › E2E-S2-02: Custodian performs walk-in checkout, processes return, adds inventory item, and inspects Audit History (1.4s)
+ > ok 8 [chromium] › e2e/sprint-2/sprint2-3.spec.ts:215:3 › E2E-S2-03: Zero horizontal overflow across 375px, 768px, and 1280px viewports on Sprint 2 views (960ms)

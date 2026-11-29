@@ -33,6 +33,14 @@ const ALLOWED_ADMIN_STATUSES = new Set<string>([
 
 class RollbackSentinel extends Error {}
 
+export interface ExpireStaleHooks {
+  onItemUpdatedBeforeRequestUpdate?: (context: {
+    requestId: string;
+    itemId: string;
+    updatedItemCount: number;
+  }) => Promise<void>;
+}
+
 export class CustodianService {
   static async getDeskData() {
     const now = new Date();
@@ -421,10 +429,13 @@ export class CustodianService {
     const nextItemStatus = condition === ItemCondition.DAMAGED ? ItemStatus.MAINTENANCE : ItemStatus.AVAILABLE;
 
     return prisma.$transaction(async (tx) => {
-      const loan = await tx.loan.findUnique({ where: { id: trimmedLoanId } });
-      if (!loan) {
+      const lockedLoans = await tx.$queryRaw<Array<{ id: string; itemId: string; status: string }>>`
+        SELECT id, "itemId", status::text AS status FROM "Loan" WHERE id = ${trimmedLoanId} FOR UPDATE
+      `;
+      if (lockedLoans.length === 0) {
         throw { status: 404, code: 'LOAN_NOT_FOUND', message: `Loan ${trimmedLoanId} was not found.` };
       }
+      const loan = lockedLoans[0];
       if (loan.status === LoanStatus.RETURNED) {
         throw {
           status: 409,
@@ -660,7 +671,7 @@ export class CustodianService {
     };
   }
 
-  static async expireStaleRequests(custodianId: string) {
+  static async expireStaleRequests(custodianId: string, hooks?: ExpireStaleHooks) {
     const now = new Date();
     const policyEffectiveAt = getPolicyEffectiveAt();
     const cutoff = new Date(now.getTime() - EXPIRY_MS);
@@ -691,6 +702,14 @@ export class CustodianService {
           });
           if (itemUpd.count !== 1) {
             throw new RollbackSentinel();
+          }
+
+          if (hooks?.onItemUpdatedBeforeRequestUpdate) {
+            await hooks.onItemUpdatedBeforeRequestUpdate({
+              requestId: row.id,
+              itemId: row.itemId,
+              updatedItemCount: itemUpd.count,
+            });
           }
 
           const reqUpd = await tx.borrowRequest.updateMany({

@@ -48,9 +48,26 @@ Automated system transitions (`BR-06` boundary expiry) attribute `AuditLog` entr
 ## Verification Commands
 
 - `npm run build` — Generate Prisma Client, type-check & build both `client` and `server` workspaces
-- `npm test` — Run backend Vitest + Supertest suite against `equipflow_test` (`6` files, `67` tests covering Sprint 1, Sprint 2, and Sprint 3 Phase 1)
+- `npm test` — Run backend Vitest + Supertest suite against `equipflow_test` (`6` files, `68` tests covering Sprint 1, Sprint 2, and Sprint 3 Phase 1)
 - `npm run test:client` — Run frontend Vitest + React Testing Library suite (`6` files, `30` tests)
 - `npm run test:e2e` — Run Playwright Chromium end-to-end journeys & `375px`/`768px`/`1280px` layout audits (`8` E2E tests across `e2e/sprint-1/` and `e2e/sprint-2/`)
+
+## Environment Variables (`.env.example`)
+
+| Variable | Example / Default | Purpose |
+| :--- | :--- | :--- |
+| `DATABASE_URL` | `postgresql://appuser:localdevpassword@localhost:5432/equipflow?schema=public` | Primary PostgreSQL 16 runtime database |
+| `TEST_DATABASE_URL` | `postgresql://appuser:localdevpassword@localhost:5433/equipflow_test?schema=public` | Isolated test database required by automated suites (`npm test`, `test:e2e`) |
+| `JWT_SECRET` | `replace-with-a-local-development-secret` | HS256 JWT signing key (GCP Secret Manager in production) |
+| `HOST` / `PORT` / `NODE_ENV` | `0.0.0.0` / `3000` (`8080` on Cloud Run) / `development` | Express server binding and environment mode |
+| `CLIENT_ORIGIN` | `http://localhost:5173` | Allowed frontend origin for local CORS |
+| `DEMO_USER_PASSWORD` | `""` (empty locally; Secret Manager in production seed/onboarding) | Optional override when `NODE_ENV=production` |
+| `BR06_EFFECTIVE_AT` | `2026-11-29T16:00:00.000Z` | Rollout cutover preserving pre-rollout fixtures (`CPE-OSC-002`, `CPE-FPG-001`, `seed_loan_checked_out`) |
+
+## Docker & Cloud Run Deployment Procedure
+
+- **CI Verification (`.github/workflows/ci-docker.yml`):** Builds production Docker image (`Dockerfile`), runs `db:validate`, `db:migrate`, `db:seed`, `npm run build`, `npm test`, `npm run test:client`, verifies non-root container UID, `/api/health`, `/api/ready`, and SPA routing.
+- **GCP Cloud Run Delivery (`.github/workflows/deploy.yml` & `deploy/release.sh`):** On merge to `main`, builds commit-tagged runtime & `db-tools` images in Artifact Registry, executes Cloud Run migration job (`prisma migrate deploy`) against Cloud SQL before updating the Cloud Run service, and runs `python3 deploy/smoke_test.py "$SERVICE_URL"`.
 
 ## Documentation Index
 

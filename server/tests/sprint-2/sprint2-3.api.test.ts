@@ -3,6 +3,7 @@ import request from 'supertest';
 import { ItemCondition, ItemStatus, LoanStatus, PrismaClient, RequestStatus, Role } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import { app } from '../../src/app.js';
+import { CustodianService } from '../../src/services/custodian.service.js';
 
 const prisma = new PrismaClient();
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -805,29 +806,30 @@ describe('Sprint 2 & Sprint 3 Phase 1 Contracts (Features F-02..F-08)', () => {
       expect((await prisma.equipmentItem.findUnique({ where: { id: mismatchItem.id } }))?.status).toBe(ItemStatus.CHECKED_OUT);
       expect(await prisma.auditLog.count({ where: { entityId: mismatchItem.id, action: 'REQUEST_EXPIRED' } })).toBe(0);
 
-      // Deterministic 2nd-write rollback: item RESERVED -> AVAILABLE succeeds (count=1), then request update fails (count=0)
+      // Deterministic 2nd-write rollback: observe item RESERVED -> AVAILABLE (count=1) inside sweep tx,
+      // commit competing CANCELLED via independent PrismaClient before reqUpd, forcing reqUpd count=0 -> rollback
       const rbPair = await createPendingReq(fakeBUser.id, 'EXP-RB2', exactCutoff);
       const extRbPrisma = new PrismaClient();
       await extRbPrisma.$connect();
       try {
-        const lockAndMutateReq = extRbPrisma.$transaction(async (tx) => {
-          await tx.$queryRaw`SELECT id FROM "BorrowRequest" WHERE id = ${rbPair.request.id} FOR UPDATE`;
-          await new Promise((r) => setTimeout(r, 120));
-          await tx.borrowRequest.update({
-            where: { id: rbPair.request.id },
-            data: { status: RequestStatus.CANCELLED },
-          });
+        let syncHookCalled = false;
+        let observedFirstWriteCount = 0;
+
+        const rbResult = await CustodianService.expireStaleRequests(fakeCustUser.id, {
+          onItemUpdatedBeforeRequestUpdate: async ({ requestId, updatedItemCount }) => {
+            if (requestId !== rbPair.request.id) return;
+            syncHookCalled = true;
+            observedFirstWriteCount = updatedItemCount;
+            await extRbPrisma.borrowRequest.update({
+              where: { id: rbPair.request.id },
+              data: { status: RequestStatus.CANCELLED },
+            });
+          },
         });
 
-        await new Promise((r) => setTimeout(r, 30));
-        const rbSweepRes = await request(app)
-          .post('/api/v1/custodian/requests/expire-stale')
-          .set('Authorization', `Bearer ${fcCustToken}`)
-          .send({});
-        await lockAndMutateReq;
-
-        expect(rbSweepRes.status).toBe(200);
-        expect(rbSweepRes.body.data.expiredRequestIds).not.toContain(rbPair.request.id);
+        expect(syncHookCalled).toBe(true);
+        expect(observedFirstWriteCount).toBe(1);
+        expect(rbResult.expiredRequestIds).not.toContain(rbPair.request.id);
         expect((await prisma.equipmentItem.findUnique({ where: { id: rbPair.item.id } }))?.status).toBe(ItemStatus.RESERVED);
         expect((await prisma.borrowRequest.findUnique({ where: { id: rbPair.request.id } }))?.status).toBe(RequestStatus.CANCELLED);
         expect(await prisma.auditLog.count({ where: { entityId: rbPair.item.id, action: 'REQUEST_EXPIRED' } })).toBe(0);
