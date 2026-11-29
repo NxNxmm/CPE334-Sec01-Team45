@@ -3,8 +3,8 @@
 ## CPE Equipment & Hardware Inventory and Borrowing System (EquipFlow)
 
 **Document ID:** `FEAT-01`  
-**Version:** `1.3.0` (Sprint 2 & Sprint 3 Baseline Update — Issue `#67`)  
-**Status:** Updated for Deliverable 2 (`#67`)  
+**Version:** `1.3.1` (PR `#67` Review Revision)  
+**Status:** Updated for Review (`#67`)  
 **Deliverable:** Project Deliverable 2 — Updated Feature Inventory  
 
 ---
@@ -17,7 +17,7 @@ The EquipFlow platform is partitioned into eight (8) discrete functional feature
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **F-01** | **Authentication, Session, and Role Identity** | User login, JWT Bearer token issuance, current user identity (`/api/v1/auth/me`), server-side logout invalidation (`/api/v1/auth/logout`), password hashing, and role route guards. | **Sprint 1** | All Actors | None |
 | **F-02** | **Serialized Equipment Catalog** | Browsing and viewing serialized equipment assets (`/api/v1/items`), specifications, and reproducible seed data. Custodian catalog editing added in Sprint 2. | **Sprint 1** (Core)<br>**Sprint 2** (Manage) | All Actors | `F-01` |
-| **F-03** | **Borrower Request Submission & Personal History** | Student self-service interface to request available hardware (`POST /api/v1/requests`), enforce combined active quota ($\le 3$), prevent cross-user leakage, and view personal requests/loans (`GET /api/v1/requests/my`). | **Sprint 1** | Borrower | `F-01`, `F-02` |
+| **F-03** | **Borrower Request Submission & Personal History** | Student self-service interface to request available hardware (`POST /api/v1/requests`), enforce combined active quota ($\text{Pending} + \text{Active} + \text{Overdue} \le 3$), prevent cross-user leakage, view personal requests/loans (`GET /api/v1/requests/my`), and cancel own eligible pending requests (`POST /api/v1/requests/:id/cancel`). | **Sprint 1** (Core)<br>**Sprint 2** (Cancel) | Borrower | `F-01`, `F-02` |
 | **F-04** | **Custodian Counter Checkout & Exclusive Allocation** | Custodian triage interface (`GET /api/v1/custodian/requests`), verifying requests, executing checkout of reserved items (`POST /api/v1/custodian/checkouts`), computing category-based/custodian-bounded `dueDate`, and preventing concurrent collisions. Walk-in checkouts in Sprint 2. | **Sprint 1** (Core)<br>**Sprint 2** (Walk-in) | Custodian | `F-01`, `F-02`, `F-03` |
 | **F-05** | **Equipment Return & Condition Assessment** | Custodian workflow to process equipment returns (`POST /api/v1/custodian/returns`), inspect physical condition, record notes, close active loans, and restore asset availability. | **Sprint 2** | Custodian | `F-04` |
 | **F-06** | **Due Date Enforcement & Overdue Tracking** | Overdue processing engine evaluating persisted `dueDate` (set under `BR-05` category policy), dynamically flagging overdue accounts, and warning borrowers/custodians. | **Sprint 2** | All Actors | `F-04` |
@@ -51,7 +51,7 @@ The EquipFlow platform is partitioned into eight (8) discrete functional feature
 * **Scope in Sprint 1:**
   * Borrower submits a borrow request via `POST /api/v1/requests` with payload `{ itemId: string, requestNote?: string }`.
   * **Availability Validation:** Backend verifies item status is strictly `AVAILABLE` (`BR-01`). If already `RESERVED` or `CHECKED_OUT`, request is rejected with HTTP 400 (`ITEM_NOT_AVAILABLE`).
-  * **Quota Validation:** Backend verifies combined active count: $\text{Count}(\text{Pending Requests}) + \text{Count}(\text{Active Loans}) < 3$ (`BR-04`). If $\ge 3$, rejected with HTTP 400 (`EXCEEDS_ACTIVE_QUOTA`).
+  * **Quota Validation:** Backend verifies combined active count inside shared per-borrower lock & transaction: $\text{Count}(\text{Pending Requests}) + \text{Count}(\text{Open Loans in ACTIVE or OVERDUE}) < 3$ (`BR-04`), shared atomically with walk-in checkout. If $\ge 3$, rejected with HTTP 400 (`EXCEEDS_ACTIVE_QUOTA`).
   * **Concurrency Protection:** Evaluation and status update to `RESERVED` execute within a database transaction; concurrent requests for the same item or exceeding quota are rejected with HTTP 409/400.
   * **Personal History:** Endpoint `GET /api/v1/requests/my` returns only the authenticated borrower's own requests and active loans. Strict ownership check ensures Borrower A cannot access Borrower B's records (`FR-11`).
 * **Scope in Sprint 2:** Request cancellation by borrower (`POST /api/v1/requests/:id/cancel`).
@@ -81,16 +81,16 @@ The EquipFlow platform is partitioned into eight (8) discrete functional feature
 
 ### F-06: Due Date Enforcement & Overdue Tracking
 
-* **Scope in Sprint 2:** Automatic overdue evaluation comparing persisted `dueDate` with `now()` transitions delinquent `ACTIVE` loans to `OVERDUE`, counts open loans in `BR-04` quota, and renders overdue warning badges on Borrower and Custodian views. `BR-06` expires `PENDING` requests older than 48 hours (`PENDING -> EXPIRED`, item `RESERVED -> AVAILABLE`) automatically and via `POST /api/v1/custodian/requests/expire-stale`.
+* **Scope in Sprint 2:** Read endpoints dynamically surface `isOverdue` and `daysOverdue` flags without mutating DB; `POST /api/v1/custodian/loans/sync-overdue` persists delinquent `ACTIVE -> OVERDUE` transitions with `LOAN_MARKED_OVERDUE` audit entries. Open loans (`ACTIVE` + `OVERDUE`) count toward `BR-04` quota across both admission paths. `BR-06` expires post-rollout (`createdAt >= BR06_EFFECTIVE_AT`) `PENDING` requests at `>= 48h` (`PENDING -> EXPIRED`, item `RESERVED -> AVAILABLE`) via `POST /api/v1/custodian/requests/expire-stale` and boundary enforcement on cancel/reject/checkout while exempting protected pre-rollout fixtures (`CPE-OSC-002`, `CPE-FPG-001`).
 * **Mapped Requirements:** `FR-18`, `BR-05`, `BR-06`.
 
 ### F-07: Catalog Filtering, Full-Text Search & Category Navigation
 
-* **Scope in Sprint 2:** Multi-parameter search endpoint (`GET /api/v1/items?search=...&category=...&status=...`) matching `name`, `assetTag`, `modelNumber`, and `description` case-insensitively with indexed lookup (`NFR-04` `< 200 ms` p95 on `>= 50` items) and responsive filter controls (`NFR-06`).
+* **Scope in Sprint 2:** Read-only multi-parameter search endpoint (`GET /api/v1/items?search=...&category=...&status=...`) returning `data: EquipmentItem[]` (with `loanPolicy`) and `meta: { total, categories, timestamp }` matching `name`, `assetTag`, `modelNumber`, and `description` case-insensitively (`NFR-04` `< 200 ms` p95 on `>= 50` items) with responsive filter controls (`NFR-06`).
 * **Mapped Requirements:** `FR-05`, `FR-06`, `FR-19`, `NFR-04`, `NFR-06`.
 
 ### F-08: Inventory Audit History & Custodial Reporting
 
-* **Scope in Sprint 3 Phase 1 (Deliverable 2):** Append-only `AuditLog` persistence across all item, request, checkout, and return state transitions with timestamps and actor IDs (`GET /api/v1/custodian/logs` + Custodian Audit History UI tab).
+* **Scope in Sprint 3 Phase 1 (Deliverable 2):** Atomic append-only `AuditLog` persistence across all 10 domain state transitions (`ITEM_CREATED`, `ITEM_STATUS_UPDATED`, `REQUEST_SUBMITTED`, `REQUEST_CANCELLED`, `REQUEST_REJECTED`, `REQUEST_EXPIRED`, `CHECKOUT_RECORDED`, `WALKIN_CHECKOUT`, `LOAN_MARKED_OVERDUE`, `LOAN_RETURNED`) attributing system-automated transitions to non-login actor `seed_user_system` (`GET /api/v1/custodian/logs` + Custodian Audit History UI tab).
 * **Scope in Sprint 3 Phase 2 (Final Delivery — before 13 Dec 2026):** Summary utilization reporting endpoint (`GET /api/v1/custodian/reports/summary`: utilization rate, category breakdown, most borrowed hardware) and Custodial Analytics dashboard.
 * **Mapped Requirements:** `FR-20`, `FR-21`, `BR-08`, `NFR-05`.
