@@ -3,8 +3,8 @@
 ## CPE Equipment & Hardware Inventory and Borrowing System (EquipFlow)
 
 **Document ID:** `SDS-SYS-01`  
-**Version:** `1.1.0`  
-**Status:** Approved
+**Version:** `1.2.0` (Lab 7 Maintenance Revision `#57` / `#58`)  
+**Status:** Approved (Maintained Sprint 1 Revision Proposed)
 **Deliverable:** Project Deliverable 1 — Part C  
 **Due Date:** 15 November 2026 at 23:59 (Aligned with LEB2)  
 
@@ -203,7 +203,7 @@ erDiagram
 * `custodianId` (String, Foreign Key $\rightarrow$ `User.id`, Not Null) — Accountable staff recording checkout (`BR-08`).
 * `status` (Enum: `ACTIVE`, `RETURNED`, `OVERDUE`, Default `ACTIVE`).
 * `checkedOutAt` (DateTime, Default `now()`).
-* `dueDate` (DateTime, Not Null) — Authoritative deadline (`checkedOutAt + 7 days`, `BR-05`).
+* `dueDate` (DateTime, Not Null) — Authoritative deadline calculated under `BR-05` (`checkedOutAt + loanDurationDays days`, defaulting to category policy: `Measurement=3`, `FPGA=5`, `Microcontrollers/Fallback=7`; historical active loans immutable).
 * `returnedAt` (DateTime, Nullable).
 * `returnCondition` (Enum, Nullable).
 
@@ -277,7 +277,7 @@ All API endpoints follow RESTful URI conventions under `/api/v1/` and return a s
 
 * `200 OK`: Request succeeded.
 * `201 Created`: Resource successfully created.
-* `400 Bad Request`: Validation failure or business rule violation (`BR-01`, `BR-04`).
+* `400 Bad Request`: Validation failure or business rule violation (`BR-01`, `BR-04`, `BR-05` `INVALID_LOAN_DURATION`).
 * `401 Unauthorized`: Missing, invalid, or revoked authentication token.
 * `403 Forbidden`: Authenticated user lacks required role or is attempting cross-user access (`BR-03`, `FR-11`).
 * `404 Not Found`: Target resource does not exist.
@@ -299,7 +299,7 @@ All endpoints strictly use the `/api/v1/` prefix:
 | `GET /api/v1/requests/my` | Denied (401) | **Allowed** | Denied (403) | Filtered strictly by authenticated `userId` (`FR-11`) | Sprint 1 |
 | `POST /api/v1/requests/:id/cancel` | Denied (401) | **Allowed** | Denied (403) | Can only cancel owned pending requests | Sprint 2 |
 | `GET /api/v1/custodian/requests` | Denied (401) | Denied (403) | **Allowed** | Lists all pending department requests | Sprint 1 |
-| `POST /api/v1/custodian/checkouts` | Denied (401) | Denied (403) | **Allowed** | Item must be `RESERVED` for matching request (`BR-01`, `BR-02`) | Sprint 1 |
+| `POST /api/v1/custodian/checkouts` | Denied (401) | Denied (403) | **Allowed** | Item must be `RESERVED` for matching request (`BR-01`, `BR-02`); optional `loanDurationDays` within category bounds (`BR-05`, `400 INVALID_LOAN_DURATION`) | Sprint 1 |
 | `POST /api/v1/custodian/checkouts/walk-in` | Denied (401) | Denied (403) | **Allowed** | Item must be `AVAILABLE` for walk-in (`FR-15`) | Sprint 2 |
 | `POST /api/v1/custodian/requests/:id/reject` | Denied (401) | Denied (403) | **Allowed** | Custodian rejects with reason; item $\rightarrow$ `AVAILABLE` | Sprint 2 |
 | `POST /api/v1/custodian/returns` | Denied (401) | Denied (403) | **Allowed** | Custodian records return condition; item $\rightarrow$ `AVAILABLE` | Sprint 2 |
