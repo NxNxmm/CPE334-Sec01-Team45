@@ -3,8 +3,8 @@
 ## CPE Equipment & Hardware Inventory and Borrowing System (EquipFlow)
 
 **Document ID:** `SDS-SYS-01`  
-**Version:** `1.3.2` (PR `#69` Review Revision)  
-**Status:** Updated for Review (`#67`)  
+**Version:** `1.3.3` (Deliverable 2 Verified Baseline — Issue `#68`)  
+**Status:** Verified for Deliverable 2 (`#68`)  
 **Deliverable:** Project Deliverable 2 — Updated System-Level SDS  
 **Due Date:** 29 November 2026 at 23:59 (Aligned with LEB2)  
 
@@ -54,13 +54,13 @@ graph TD
 
 | Layer | Selected Technology | Version | Rationale & Justification |
 | :--- | :--- | :--- | :--- |
-| **Frontend Framework** | **React** with **Vite** | `18.3.x` / `6.x` | High responsiveness, fast HMR during development, strong component reusability, and continuity with TokTickIT labs 1–4. |
-| **Language** | **TypeScript** | `5.7.x` | End-to-end type safety between client API calls, backend routes, and database models, eliminating common runtime type errors. |
+| **Frontend Framework** | **React** with **Vite** | `18.3.x` / `7.2.x` | High responsiveness, fast HMR during development, strong component reusability, and continuity with TokTickIT labs 1–4. |
+| **Language** | **TypeScript** | `5.9.x` | End-to-end type safety between client API calls, backend routes, and database models, eliminating common runtime type errors. |
 | **Styling & UI** | **Bootstrap 5** | `5.3.x` | Clean, standardized utility classes, responsive grid system (mobile/tablet/desktop), and zero styling overhead. |
-| **Backend Runtime** | **Node.js + Express** | `22.x` / `4.21.x` | Lightweight, fast event-driven HTTP request handling with robust middleware support for auth and role checks. |
-| **ORM / Data Access** | **Prisma ORM** | `5.22.x` | Type-safe queries, automated database migrations, declarative schema definition, and seamless seed scripting. |
+| **Backend Runtime** | **Node.js + Express** | `22.x` / `5.1.x` | Lightweight, fast event-driven HTTP request handling with robust middleware support for auth and role checks. |
+| **ORM / Data Access** | **Prisma ORM** | `6.19.x` | Type-safe queries, automated database migrations, declarative schema definition, and seamless seed scripting. |
 | **Database Engine** | **PostgreSQL 16 (Local Docker, CI & GCP)** | PostgreSQL 16 | Unified relational engine across local development (`docker-compose`), GitHub Actions CI, and GCP Cloud SQL for parity and concurrency locking. |
-| **Testing Tools** | **Vitest**, **Supertest**, **Playwright** | Vitest 2.x<br>Supertest 7.x<br>Playwright 1.63.x | Vitest for lightning-fast unit and domain rule testing; Supertest for API and auth integration; Playwright for browser E2E journeys. |
+| **Testing Tools** | **Vitest**, **Supertest**, **Playwright** | Vitest `5.1.x`<br>Supertest `7.3.x`<br>Playwright `1.65.x` | Vitest for lightning-fast unit and domain rule testing; Supertest for API and auth integration; Playwright for browser E2E journeys. |
 
 ### 1.3 Communication & Business Rule Enforcement Boundary
 
@@ -238,14 +238,11 @@ The UI provides distinct views based on authenticated role identity:
           └── Requests History List (PENDING + "Cancel Request", APPROVED, REJECTED reason, CANCELLED, EXPIRED)
 
 [ Authenticated: Custodian ]
-    ├── Custodian Operations Desk (/custodian/desk)
-    │     ├── Toolbar ("+ Walk-in Checkout" modal, "Run 48h Expiration Check")
-    │     ├── Pending Requests Queue ("Approve & Checkout" with policy override, "Reject" reason modal)
-    │     └── Active & Overdue Loans Queue ("OVERDUE" badges, "Process Return" & condition modal)
-    ├── Inventory Catalog Manager (/custodian/inventory) [Sprint 2]
-    │     └── Add Equipment Form & Status Manager (AVAILABLE | MAINTENANCE | RETIRED)
-    ├── Audit History View (/custodian/logs) [Sprint 3 Phase 1]
-    └── Custodial Analytics Summary [Sprint 3 Phase 2 — Planned for Final Delivery]
+    └── Custodian Workspace (/custodian/desk)
+          ├── Tab 1: Operations Desk (Walk-in Checkout modal, 48h Expiry Sweep, Overdue Sync, Approve/Reject, Process Return)
+          ├── Tab 2: Inventory Manager (Add Equipment form, AVAILABLE | MAINTENANCE | RETIRED status controls) [Sprint 2]
+          ├── Tab 3: Audit History (Filterable append-only AuditLog viewer, seed_user_system -> System Automation) [Sprint 3 Phase 1]
+          └── Custodial Analytics Summary [Sprint 3 Phase 2 — Planned for Final Delivery]
 ```
 
 ### 3.2 Shared UI Behaviors
@@ -359,7 +356,7 @@ All endpoints strictly use the `/api/v1/` prefix:
      });
      ```
 
-  3. **Multi-Instance Enforcement:** Because `RevokedToken` is stored in the shared relational database (SQLite locally, Cloud SQL in production), every backend instance or container synchronously observes the revocation. The authentication middleware (`requireAuth`) queries:
+  3. **Multi-Instance Enforcement:** Because `RevokedToken` is stored in the shared relational database (PostgreSQL 16 locally via Docker Compose, `postgres:16-alpine` in CI, and Cloud SQL PostgreSQL in production), every backend instance or container synchronously observes the revocation. The authentication middleware (`requireAuth`) queries:
 
      ```typescript
      const isRevoked = await prisma.revokedToken.findUnique({ where: { jti: decoded.jti } });
@@ -385,99 +382,24 @@ All endpoints strictly use the `/api/v1/` prefix:
 
 ## 4. Database Setup, Migrations & Deployment Path
 
-### 4.1 Reproducible Database Strategy across Environments
+### 4.1 Reproducible Unified PostgreSQL 16 Strategy
 
-Prisma migration files are SQL-dialect specific. To ensure 100% reproducibility across Local Development, CI, and Cloud deployment without provider incompatibility:
+Following Lab 5 database unification (migrating from the initial `v0.1.0-sprint1` SQLite prototype), EquipFlow runs **PostgreSQL 16** uniformly across local Docker Compose, GitHub Actions CI (`postgres:16-alpine`), and GCP Cloud SQL using one single Prisma schema:
 
-#### A. Local Development & Automated Testing (Sprint 1 Baseline)
+* **Unified Schema & Migrations:** `prisma/schema.prisma` (`provider = "postgresql"`) and `prisma/migrations/`. Zero new schema migrations were required for Deliverable 2 because `EquipmentItem.status`, `BorrowRequest.status` + `rejectionReason`, `Loan.status` + return columns, and `AuditLog` are already present.
+* **Local Development & Isolated Test DB:**
+  * `docker compose up -d db` launches PostgreSQL 16 (host `5432` -> `equipflow`, with dedicated isolated test DB `equipflow_test` configured via `TEST_DATABASE_URL`, e.g. port `5432` or `5433` when mapped locally).
+  * Automated tests enforce fail-closed isolation: `TEST_DATABASE_URL` must point to a dedicated `*_test` database distinct from `DATABASE_URL`.
+  * Setup commands: `npm run db:generate && npm run db:migrate && npm run db:seed`.
+* **CI Pipeline (`.github/workflows/ci-docker.yml`):**
+  * Runs on PRs to `sprint-1-staging` and `main` against an ephemeral `postgres:16-alpine` service container.
+  * Executes `npm ci`, `npm run db:validate`, `npm run db:generate`, `CREATE DATABASE equipflow_test`, `npm run db:migrate`, `npm run db:seed`, `npm run build`, `npm test`, `npm run test:client`, `docker build`, non-root container UID check, `/api/health`, `/api/ready`, `/` SPA check, and authenticated API verification.
+* **GCP Cloud Run Deployment (`.github/workflows/deploy.yml` & `deploy/release.sh`):**
+  * Triggered on pushes to `main` (re-running `ci-docker.yml` first, then building/pushing both runtime and `db-tools` images to Artifact Registry).
+  * Runs `prisma migrate deploy` via dedicated Cloud Run Migration Job (`CLOUD_RUN_MIGRATION_JOB`) against Cloud SQL before updating the Cloud Run runtime service (`CLOUD_RUN_SERVICE`), followed by `python3 deploy/smoke_test.py "$SERVICE_URL"`.
+  * Production secrets (`DATABASE_URL`, `JWT_SECRET`, and optional `DEMO_USER_PASSWORD` for controlled synthetic onboarding) are injected via GCP Secret Manager; local dev seed accounts are never hardcoded in production.
 
-* **Provider:** SQLite (`datasource db { provider = "sqlite" }` in `prisma/schema.prisma`).
-* **Environment Variable:** `DATABASE_URL="file:./dev.db"` (for dev) and `DATABASE_URL="file:./test.db"` (for isolated automated testing).
-* **Migration Directory:** `prisma/migrations/` (committed to Git).
-* **Migration Generation & Application:**
+### 4.2 Multi-Stage Docker Packaging & Release Governance
 
-  ```bash
-  # Generate and apply local migration
-  npx prisma migrate dev --name init
-  ```
-
-* **Deterministic Seed Command:**
-
-  ```bash
-  # Execute reproducible seed data
-  npx prisma db seed
-  ```
-
-  *Seed Data Details:* Creates local test accounts `borrower@cpe.kmutt.ac.th` and `custodian@cpe.kmutt.ac.th` with password `Password123!` (strictly restricted to local dev), plus 6 seeded equipment items across statuses.
-
-#### B. Continuous Integration (CI Pipeline in Sprint 1)
-
-* Runs inside GitHub Actions on PRs into `sprint-1-staging` and `main`.
-* **Migration Validation:** CI explicitly validates committed migrations against a fresh SQLite database rather than using `db push`:
-
-  ```bash
-  # Drops DB and applies all committed migrations from scratch to guarantee reproducibility
-  npx prisma migrate reset --force --skip-seed
-  npx prisma db seed
-  npm test
-  ```
-
-* Ensures that committed migrations execute cleanly from scratch with zero drift before PR approval.
-
-#### C. Cloud Deployment & GCP Cloud Run (Lab 5 Release)
-
-* **Provider & Dedicated Schema Directory:** PostgreSQL (`datasource db { provider = "postgresql" }`). To prevent Prisma migration collision with the SQLite baseline, PostgreSQL configuration resides in its own isolated schema directory:
-  * Schema path: `prisma/postgres/schema.prisma`
-  * Migration directory: `prisma/postgres/migrations/` (located alongside `schema.prisma` as required by Prisma engine)
-* **CI & Pre-Deployment PostgreSQL Verification:**
-  * Prior to GCP deployment, the CI pipeline boots an ephemeral PostgreSQL service container (`services: postgres:16`).
-  * Runs client generation and pre-deploy migration check against a clean database:
-
-    ```bash
-    # Generate Prisma Client from PostgreSQL schema
-    npx prisma generate --schema=prisma/postgres/schema.prisma
-
-    # Apply PostgreSQL migrations to clean test database
-    npx prisma migrate deploy --schema=prisma/postgres/schema.prisma
-
-    # Seed PostgreSQL test database
-    npm run seed:pg
-
-    # Execute test suite against PostgreSQL
-    npm test
-    ```
-
-  * Proves that the PostgreSQL migrations and seed scripts succeed on a clean, empty database before deployment.
-* **GCP Cloud Run Deployment Command:**
-  * Uses Cloud SQL Auth Proxy connecting to GCP Cloud SQL (PostgreSQL 16):
-
-    ```bash
-    DATABASE_URL="postgresql://equipflow_user:${DB_PASSWORD}@127.0.0.1:5432/equipflow?sslmode=disable" \
-    npx prisma migrate deploy --schema=prisma/postgres/schema.prisma
-    ```
-
-* **Credential Segregation:**
-  * No sample accounts or local passwords are used in production.
-  * Production credentials (`DATABASE_URL`, `JWT_SECRET`) are provisioned via **GCP Secret Manager** and injected into the Cloud Run container at runtime.
-  * Initial administrative cloud account is provisioned via a dedicated onboarding script, not via development seeds.
-
-### 4.2 Multi-Stage Docker Packaging Readiness & Release Boundary
-
-#### Distinction between Sprint 1 Release and Lab 5 Deployment
-
-1. **Sprint 1 Accepted Release (`v0.1.0-sprint1`):**
-   * **Scope:** Complete, locally runnable vertical slice on SQLite with passing Vitest, Supertest, and Playwright tests, comprehensive setup documentation in `README.md`, and seed scripts.
-   * **Staging & Release Flow:** Features merge into `sprint-1-staging`, followed by a reviewed release PR merged into `main` and tagged as `v0.1.0-sprint1`.
-   * **Exclusions:** Does *not* require Docker containers, live GCP URLs, or active cloud pipelines (strictly per Deliverable 1 handout).
-2. **Lab 5 Deployment Release (`v0.2.0-lab5`):**
-   * **Branch & Staging Flow:** Branches off `sprint-1-staging` (incorporating `v0.1.0-sprint1`) onto feature branch `feat/lab5-cloud-deployment`.
-   * Adds the multi-stage `Dockerfile`, `.github/workflows/ci-cd.yml`, `prisma/postgres/schema.prisma`, and Cloud Run deployment pipeline.
-   * **PR 1 (Feature into Staging):** `feat/lab5-cloud-deployment` $\rightarrow$ `sprint-1-staging`, reviewed and approved by teammate.
-   * **PR 2 (Release into Main):** Reviewed release PR from `sprint-1-staging` $\rightarrow$ `main`.
-   * **Deployment & Tag:** The merge commit on `main` is tagged as `v0.2.0-lab5` and deployed directly to GCP Cloud Run.
-
-#### Docker Multi-Stage Build Architecture (for Lab 5)
-
-* **Stage 1 (Build Client):** Vite builds optimized static assets into `client/dist/`.
-* **Stage 2 (Build Server):** TypeScript compiler compiles backend into `server/dist/`.
-* **Stage 3 (Runtime):** Lightweight Node.js 22 Alpine runtime containing compiled backend, serving static client files, listening on `PORT` (default 8080 for Cloud Run).
+* **Dockerfile Multi-Stage Build:** Stage 1 builds React/Vite static assets into `client/dist/`; Stage 2 compiles Express TypeScript into `server/dist/`; Stage 3 (`runtime`) runs as a non-root user on Node.js 22 Alpine serving static assets + REST API on `PORT` (`8080`); optional `db-tools` target executes Prisma migrations in Cloud Run Jobs.
+* **Branch & Release Promotion Flow:** Feature/fix branches (`docs/sprint2-3-contracts`, `feat/sprint2-3-delivery`) merge via teammate-reviewed PRs into `sprint-1-staging` (`ci-docker.yml` gate), followed by a reviewed Release PR (`sprint-1-staging` -> `main`), triggering `deploy.yml` to GCP Cloud Run and immutable tagging (`v0.3.0-sprint2`).

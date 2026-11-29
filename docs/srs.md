@@ -172,4 +172,4 @@ This causes critical operational problems:
 * **Q1: Does a Borrower's request immediately change the item status?**  
   * *Resolution:* Yes. Submitting a request transitions the item from `AVAILABLE` to `RESERVED`. Custodian checkout validates that the item is `RESERVED` for that request and transitions it to `CHECKED_OUT`. If rejected or cancelled, it returns to `AVAILABLE`.
 * **Q2: How do active loans and pending requests interact regarding the quota of 3?**  
-  * *Resolution:* Both count equally toward the limit: $\text{Active Quota} = \text{Count}(\text{Pending Requests}) + \text{Count}(\text{Active Loans}) \le 3$. Submitting a request when active count is 3 is rejected with HTTP 400.
+  * *Resolution:* Both count equally toward the limit: $\text{Active Quota} = \text{Count}(\text{Pending Requests}) + \text{Count}(\text{Open Loans in ACTIVE or OVERDUE}) \le 3$. Submitting a request or walk-in checkout when active count is 3 is rejected with HTTP 400 (`EXCEEDS_ACTIVE_QUOTA`).
