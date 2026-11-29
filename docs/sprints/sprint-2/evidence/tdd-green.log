@@ -1,0 +1,59 @@
+EquipFlow Sprint 2 & Sprint 3 Phase 1 — TDD GREEN Verification Evidence
+===========================================================================
+Date (UTC): 2026-11-29T16:27:34Z
+Branch: feat/sprint2-3-delivery
+Base Contract Commit: e584f94 (PR #67/#69 resolved contracts: SPEC-S2-S3 v1.0.2, STS-S2-S3 v1.0.2)
+Linked Implementation Issue: #68
+RED Evidence Reference: docs/sprints/sprint-2/evidence/tdd-red.log
+
+1) Build Verification (`npm run build`)
+Result: PASSED (exit 0)
+- `prisma generate` cleanly generated client v6.19.3
+- `client` workspace TypeScript + Vite production bundle built (`dist/assets/`)
+- `server` workspace TypeScript compiled cleanly (`server/dist/`)
+
+2) Server Integration & Domain Suite (`npm test`, isolated PostgreSQL equipflow_test on localhost:5433)
+Result: PASSED (exit 0)
+Test Files: 6 passed (6)
+Tests:      67 passed (67) | 0 failed | 0 skipped
+Breakdown:
+  - tests/sprint-1/health.api.test.ts (11 passed)
+  - tests/sprint-1/auth.api.test.ts (13 passed)
+  - tests/sprint-1/catalog.api.test.ts (6 passed)
+  - tests/sprint-1/requests.api.test.ts (7 passed)
+  - tests/sprint-1/checkout.api.test.ts (12 passed)
+  - tests/sprint-2/sprint2-3.api.test.ts (18 passed):
+      * API-S2-01..04: Inventory asset creation (ITEM_CREATED) & status updates (ITEM_STATUS_UPDATED), 409/400 guards
+      * API-S2-05..08: Borrower cancellation (403 ownership) & Custodian rejection with required reason
+      * API-S2-09..10B: Active borrowers, walk-in checkout, zero DB/audit mutation on rejection, & cross-client PostgreSQL SELECT ... FOR UPDATE BR-04 quota serialization
+      * API-S2-11..13: Returns (GOOD -> AVAILABLE, DAMAGED -> MAINTENANCE) & unidirectional BR-07 guard (409 LOAN_ALREADY_RETURNED)
+      * API-S2-14: Read-only overdue flags, explicit sync-overdue preserving seed_loan_checked_out, single LOAN_MARKED_OVERDUE audit
+      * API-S2-15: Fixed-clock 48h boundaries, protected pre-rollout fixtures, read-only catalog, seed_user_system atomic boundary expiry
+      * API-S2-16 & PERF-S2-01: Catalog filtering (search/category/status + meta.categories) with total 55-item create + 20 sequential filtered queries benchmark < 200ms p95
+      * API-S2-17: 100% 401/403 role matrix across all Sprint 2 & Sprint 3 endpoints
+      * API-S3-01..03: AuditLog transition coverage, login-blocked seed_user_system, /custodian/logs filtering, & fresh PrismaClient reconnection persistence
+
+3) Client UI Component Suite (`npm run test:client`)
+Result: PASSED (exit 0)
+Test Files: 6 passed (6)
+Tests:      30 passed (30) | 0 failed | 0 skipped
+Breakdown:
+  - tests/sprint-1/AppAccessControl.test.tsx (3 passed)
+  - tests/sprint-1/Login.test.tsx (4 passed)
+  - tests/sprint-1/Catalog.test.tsx (8 passed)
+  - tests/sprint-1/MyRequests.test.tsx (5 passed)
+  - tests/sprint-1/CustodianDesk.test.tsx (5 passed)
+  - tests/sprint-2/sprint2-3.ui.test.tsx (5 passed: UI-S2-01..04, UI-S3-01)
+
+4) Playwright End-to-End & Responsive Viewport Suite (`npm run test:e2e`, Chromium)
+Result: PASSED (exit 0)
+Tests: 8 passed (8) | 0 failed | 0 skipped
+Breakdown:
+  - e2e/sprint-1/ (5 passed: access-control, domain-journey + BR-05 override, layout-a11y, rejection-rules)
+  - e2e/sprint-2/sprint2-3.spec.ts (3 passed: E2E-S2-01, E2E-S2-02, E2E-S2-03 375/768/1280px overflow=false)
+Screenshots captured:
+  - docs/sprints/sprint-2/evidence/screenshots/s2-catalog-filter.png
+  - docs/sprints/sprint-2/evidence/screenshots/s2-myrequests-overdue-cancel.png
+  - docs/sprints/sprint-2/evidence/screenshots/s2-custodian-desk-actions.png
+  - docs/sprints/sprint-2/evidence/screenshots/s2-inventory-manager.png
+  - docs/sprints/sprint-2/evidence/screenshots/s3-audit-history.png

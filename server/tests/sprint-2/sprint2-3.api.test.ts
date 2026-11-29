@@ -563,8 +563,8 @@ describe('Sprint 2 & Sprint 3 Phase 1 Contracts (Features F-02..F-08)', () => {
         borrowerId: borrowerOverdueId,
         custodianId,
         status: LoanStatus.ACTIVE,
-        checkedOutAt: new Date('2026-11-29T17:00:00.000Z'),
-        dueDate: new Date('2026-11-29T17:05:00.000Z'),
+        checkedOutAt: new Date('2026-11-29T16:00:00.000Z'),
+        dueDate: new Date(Date.now() - 60_000),
       },
     });
     loanIds.push(pastLoan.id);

@@ -9,7 +9,7 @@ const validatedTestDbUrl = process.env.TEST_DATABASE_URL
 process.env.JWT_SECRET = process.env.JWT_SECRET ?? 'equipflow-test-jwt-secret';
 
 export default defineConfig({
-  testDir: './e2e/sprint-1',
+  testDir: './e2e',
   fullyParallel: false,
   workers: 1,
   retries: 0,

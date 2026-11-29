@@ -68,6 +68,16 @@ test.describe('E2E-01-01: Full Domain Journey (Borrower Request to Custodian Che
 
   test.afterAll(async () => {
     // Clean up strictly the records created by this scenario in reverse dependency order
+    if (createdItemIds.length > 0 || createdUserIds.length > 0) {
+      await prisma.auditLog.deleteMany({
+        where: {
+          OR: [
+            ...(createdItemIds.length ? [{ entityId: { in: createdItemIds } }] : []),
+            ...(createdUserIds.length ? [{ performedById: { in: createdUserIds } }] : []),
+          ],
+        },
+      });
+    }
     if (createdLoanIds.length > 0) {
       await prisma.loan.deleteMany({ where: { id: { in: createdLoanIds } } });
     }
