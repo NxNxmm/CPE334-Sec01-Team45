@@ -3,9 +3,9 @@
 ## CPE Equipment & Hardware Inventory and Borrowing System (EquipFlow)
 
 **Document ID:** `FEAT-01`  
-**Version:** `1.2.0` (Lab 7 Maintenance Revision `#57` / `#58`)  
-**Status:** Approved (Maintained Sprint 1 Revision Proposed)
-**Deliverable:** Project Deliverable 1 — Part B  
+**Version:** `1.3.0` (Sprint 2 & Sprint 3 Baseline Update — Issue `#67`)  
+**Status:** Updated for Deliverable 2 (`#67`)  
+**Deliverable:** Project Deliverable 2 — Updated Feature Inventory  
 
 ---
 
@@ -76,20 +76,21 @@ The EquipFlow platform is partitioned into eight (8) discrete functional feature
 
 ### F-05: Equipment Return & Condition Assessment
 
-* **Scope in Sprint 2:** Custodian selects an active loan, enters return inspection notes and condition grade (e.g., `GOOD`, `MINOR_WEAR`, `DAMAGED`) via `POST /api/v1/custodian/returns`. Loan status set to `RETURNED`; item status reverted to `AVAILABLE`.
+* **Scope in Sprint 2:** Custodian selects an active or overdue loan, enters return inspection notes and condition grade (`NEW`, `GOOD`, `FAIR`, `DAMAGED`) via `POST /api/v1/custodian/returns`. Loan status is set to `RETURNED` (enforcing unidirectional `BR-07`); item condition is updated and status is restored to `AVAILABLE` (or `MAINTENANCE` if `DAMAGED`).
 * **Mapped Requirements:** `FR-17`, `BR-01`, `BR-07`.
 
 ### F-06: Due Date Enforcement & Overdue Tracking
 
-* **Scope in Sprint 2:** Background overdue evaluation comparing persisted `dueDate` with `now()` for loans in status `ACTIVE`. Flags delinquent loans as `OVERDUE` and displays visual warning badges on Borrower and Custodian dashboards.
+* **Scope in Sprint 2:** Automatic overdue evaluation comparing persisted `dueDate` with `now()` transitions delinquent `ACTIVE` loans to `OVERDUE`, counts open loans in `BR-04` quota, and renders overdue warning badges on Borrower and Custodian views. `BR-06` expires `PENDING` requests older than 48 hours (`PENDING -> EXPIRED`, item `RESERVED -> AVAILABLE`) automatically and via `POST /api/v1/custodian/requests/expire-stale`.
 * **Mapped Requirements:** `FR-18`, `BR-05`, `BR-06`.
 
 ### F-07: Catalog Filtering, Full-Text Search & Category Navigation
 
-* **Scope in Sprint 2:** Multi-parameter search endpoint (`GET /api/v1/items?search=...&category=...&availability=...`). Fast indexed lookup. Responsive UI filter sidebar.
-* **Mapped Requirements:** `FR-05`, `FR-06`, `NFR-04`, `NFR-06`.
+* **Scope in Sprint 2:** Multi-parameter search endpoint (`GET /api/v1/items?search=...&category=...&status=...`) matching `name`, `assetTag`, `modelNumber`, and `description` case-insensitively with indexed lookup (`NFR-04` `< 200 ms` p95 on `>= 50` items) and responsive filter controls (`NFR-06`).
+* **Mapped Requirements:** `FR-05`, `FR-06`, `FR-19`, `NFR-04`, `NFR-06`.
 
 ### F-08: Inventory Audit History & Custodial Reporting
 
-* **Scope in Sprint 3:** Append-only transaction log table tracking all state transitions with timestamps and actor IDs (`GET /api/v1/custodian/logs`). Summary dashboard metrics (utilization rate, most borrowed equipment, active loans vs total capacity).
-* **Mapped Requirements:** `BR-08`, `NFR-05`.
+* **Scope in Sprint 3 Phase 1 (Deliverable 2):** Append-only `AuditLog` persistence across all item, request, checkout, and return state transitions with timestamps and actor IDs (`GET /api/v1/custodian/logs` + Custodian Audit History UI tab).
+* **Scope in Sprint 3 Phase 2 (Final Delivery — before 13 Dec 2026):** Summary utilization reporting endpoint (`GET /api/v1/custodian/reports/summary`: utilization rate, category breakdown, most borrowed hardware) and Custodial Analytics dashboard.
+* **Mapped Requirements:** `FR-20`, `FR-21`, `BR-08`, `NFR-05`.

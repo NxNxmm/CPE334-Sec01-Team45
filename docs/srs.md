@@ -3,11 +3,11 @@
 ## CPE Equipment & Hardware Inventory and Borrowing System (EquipFlow)
 
 **Document ID:** `SRS-01`  
-**Version:** `1.2.1` (Lab 7 Maintenance Revision `#57` / `#58`)  
-**Status:** Approved (Maintained Sprint 1 Revision Proposed)
+**Version:** `1.3.0` (Sprint 2 & Sprint 3 Baseline Update — Issue `#67`)  
+**Status:** Updated for Deliverable 2 (`#67`)  
 **Course:** CPE 334 Software Engineering (Semester 1/2026)  
-**Deliverable:** Project Deliverable 1 — Part A  
-**Due Date:** 15 November 2026 at 23:59 (Aligned with LEB2)  
+**Deliverable:** Project Deliverable 2 — Updated Product Baseline  
+**Due Date:** 29 November 2026 at 23:59 (Aligned with LEB2)  
 **Assigned Theme:** Theme 2 — Inventory and Borrowing System  
 
 ---
@@ -95,10 +95,13 @@ This causes critical operational problems:
 * **FR-15 (Direct Walk-in Checkout - Sprint 2):** The system shall allow Custodians to execute an immediate checkout for an on-premise borrower for an `AVAILABLE` item without prior web reservation via `POST /api/v1/custodian/checkouts/walk-in`.
 * **FR-16 (Reject Borrow Request - Sprint 2):** The system shall allow Custodians to reject a pending borrow request with a recorded rejection reason via `POST /api/v1/custodian/requests/:id/reject`, reverting the item status to `AVAILABLE`.
 
-### 4.5 Return, Overdue & Lifecycle Management (Sprints 2 & 3)
+### 4.5 Return, Overdue, Filtering & Audit Management (Sprints 2 & 3)
 
-* **FR-17 (Record Item Return - Sprint 2):** The system shall allow Custodians to process an equipment return via `POST /api/v1/custodian/returns`, recording return date, condition upon return, setting loan to `RETURNED`, and restoring item status to `AVAILABLE`.
-* **FR-18 (Overdue Tracking & Badges - Sprint 2):** The system shall calculate whether active loans have passed their recorded `dueDate` (`dueDate < now()`), dynamically flag them as overdue, and render overdue badges on borrower and custodian views.
+* **FR-17 (Record Item Return - Sprint 2):** The system shall allow Custodians to process an equipment return via `POST /api/v1/custodian/returns`, recording return date, inspection condition (`NEW`, `GOOD`, `FAIR`, `DAMAGED`), and notes, setting loan status to `RETURNED`, and restoring item status to `AVAILABLE` (or `MAINTENANCE` when `returnCondition === 'DAMAGED'`).
+* **FR-18 (Overdue Tracking & Badges - Sprint 2):** The system shall evaluate active loans against their persisted `dueDate` (`dueDate < now()`), transition delinquent loans to `OVERDUE`, compute overdue duration, and render overdue warning badges on borrower and custodian views.
+* **FR-19 (Catalog Search & Filtering - Sprint 2):** The system shall support query filtering on `GET /api/v1/items?search=&category=&status=` matching `name`, `assetTag`, `modelNumber`, and `description` case-insensitively while filtering by category and availability status.
+* **FR-20 (Append-Only Audit Trail & Log Viewer - Sprint 3 Phase 1):** The system shall record append-only `AuditLog` events (actor, target item, action, details, timestamp) on all state transitions and expose `GET /api/v1/custodian/logs` (Custodian-only) plus an Audit History UI view.
+* **FR-21 (Custodial Utilization Reporting - Sprint 3 Phase 2 / Final Delivery):** The system shall provide aggregated inventory utilization, category breakdown, and top-borrowed statistics via `GET /api/v1/custodian/reports/summary` (scheduled for Final Delivery before 13 December 2026).
 
 ---
 
@@ -117,7 +120,7 @@ This causes critical operational problems:
 * **BR-03 (Role Segregation on Checkout):** Only users with the `CUSTODIAN` role are authorized to record checkouts and update item availability. Borrowers are strictly forbidden from performing checkout operations, even for their own approved requests (HTTP 403 Forbidden).
 * **BR-04 (Combined Active Quota per Borrower):**
   * A Borrower's active quota is defined as:  
-    $$\text{Active Quota} = \text{Count}(\text{Pending Requests}) + \text{Count}(\text{Active Loans})$$
+    $$\text{Active Quota} = \text{Count}(\text{Pending Requests}) + \text{Count}(\text{Open Loans in ACTIVE or OVERDUE})$$
   * A Borrower may have at most three (3) active items combined ($\text{Active Quota} \le 3$).
   * Any request submission that would cause $\text{Active Quota} > 3$ is rejected immediately with HTTP 400 Bad Request (`EXCEEDS_ACTIVE_QUOTA`).
   * If a borrower submits concurrent requests across different tabs/sessions when already near the limit, requests are evaluated inside a transaction with lock/count verification. The request that causes the count to exceed 3 is aborted and rejected with HTTP 409/400.
