@@ -1,0 +1,87 @@
+# Sprint 2 & Sprint 3 Software Test Specification (STS)
+
+## CPE Equipment & Hardware Inventory and Borrowing System (EquipFlow)
+
+**Document ID:** `STS-S2-S3`  
+**Version:** `1.0.2` (PR `#69` Review Revision)  
+**Status:** Contracted (Issue `#67` — Pending Test Execution in `#68`)  
+**Linked Specification:** [Sprint 2 & Sprint 3 Specification](./specification.md)  
+
+---
+
+## 1. Test Strategy & Verification Environment
+
+- **Backend Integration & Domain Rules (`server/tests/sprint-2/sprint2-3.api.test.ts`):** Executed via Vitest + Supertest against isolated PostgreSQL test database (`TEST_DATABASE_URL`, `equipflow_test`). Covers HTTP `200`/`201`/`400`/`401`/`403`/`404`/`409`, atomic transactions, shared `BR-04` quota locking, fixed-clock `BR-06` 48h boundaries & protected fixtures, all 10 `AuditLog` actions, persistence across fresh client reconnection (`AC-S3-04`), and `NFR-04` p95 latency benchmark.
+- **Frontend Component Tests (`client/tests/sprint-2/sprint2-3.ui.test.tsx`):** Vitest + React Testing Library verifying `Catalog.tsx`, `MyRequests.tsx`, `CustodianDesk.tsx` (Operations Desk, Walk-in, Reject, Return, Inventory Manager, Audit History tabs), validation states, and badge rendering.
+- **End-to-End & Responsive Tests (`e2e/sprint-2/sprint2-3.spec.ts`):** Playwright Chromium verifying real browser journeys across Borrower and Custodian roles plus viewport checks (`375x812`, `768x1024`, `1280x800`) proving zero horizontal overflow (`NFR-06`).
+- **Final Delivery Exclusion Disclosure:** `API-S3-05`, `UI-S3-02`, and `UAT-FINAL-01` (covering `FR-21` summary reporting and independent Final Delivery retest) are explicitly contracted as **Planned for Final Delivery (before 13 Dec 2026)** and are NOT marked complete in Deliverable 2.
+
+---
+
+## 2. Sprint 2 Test Suite Matrix (`F-02` – `F-07`)
+
+### 2.1 Backend API, Concurrency, Boundary & Security Test Cases
+
+| Test ID | Feature / Req | Scenario & Verification Steps | Expected Result | Implementation Status |
+| :--- | :--- | :--- | :--- | :--- |
+| **API-S2-01** | `F-02` / `FR-07` | Custodian calls `POST /api/v1/custodian/items` with valid payload (`CPE-NEW-001`). | `201 Created`, `status = AVAILABLE`, `loanPolicy` attached, persisted with `ITEM_CREATED` audit row. | Pending (`#68`) |
+| **API-S2-02** | `F-02` / `FR-07` | Custodian submits duplicate `assetTag` or `serialNumber`; invalid `condition`; invalid payload. | `409 DUPLICATE_ASSET` / `400 INVALID_PAYLOAD` with zero DB/audit mutation. | Pending (`#68`) |
+| **API-S2-03** | `F-02` / `FR-08` | Custodian updates `AVAILABLE` item to `MAINTENANCE` then `RETIRED` via `PATCH /api/v1/custodian/items/:id/status`. | `200 OK`, subsequent borrow request fails `400 ITEM_NOT_AVAILABLE`, `ITEM_STATUS_UPDATED` audited. | Pending (`#68`) |
+| **API-S2-04** | `F-02` / `FR-08` | Custodian tries changing status of `RESERVED` or `CHECKED_OUT` item, or passes invalid enum. | `409 ITEM_STATUS_CONFLICT` when reserved/checked out; `400 INVALID_STATUS` on invalid enum; zero audit write. | Pending (`#68`) |
+| **API-S2-05** | `F-03` / `FR-12` | Borrower creates request then cancels own eligible `PENDING` request via `POST /api/v1/requests/:id/cancel`. | `200 OK`, request `CANCELLED`, item `AVAILABLE`, quota restored, `REQUEST_CANCELLED` audited. | Pending (`#68`) |
+| **API-S2-06** | `F-03` / `FR-11`, `FR-12` | Borrower B cancels Borrower A's request; cancel `APPROVED`/`CANCELLED`/`EXPIRED`; Custodian calls cancel. | `403 FORBIDDEN_OWNERSHIP`, `409 REQUEST_NOT_CANCELLABLE` / `409 REQUEST_EXPIRED`, `403 FORBIDDEN_ROLE`. | Pending (`#68`) |
+| **API-S2-07** | `F-04` / `FR-16` | Custodian rejects eligible `PENDING` request with non-empty `rejectionReason`. | `200 OK`, request `REJECTED` with `rejectionReason`, item restored `AVAILABLE`, `REQUEST_REJECTED` audited. | Pending (`#68`) |
+| **API-S2-08** | `F-04` / `FR-16` | Custodian omits/blanks `rejectionReason` or rejects non-pending request. | `400 INVALID_REJECTION_REASON`, `409 REQUEST_NOT_PENDING` with zero DB/audit mutation. | Pending (`#68`) |
+| **API-S2-09** | `F-04` / `FR-15`, `BR-05` | Custodian calls `GET /api/v1/custodian/borrowers` then `POST /api/v1/custodian/checkouts/walk-in` for `AVAILABLE` item with valid `loanDurationDays`. | `201 Created`, `Loan` has `requestId: null`, `custodianId`, computed `dueDate`, item `CHECKED_OUT`, `WALKIN_CHECKOUT` audited. | Pending (`#68`) |
+| **API-S2-10** | `F-04` / `FR-15`, `BR-04`, `BR-05` | Walk-in rejected when item not `AVAILABLE` (`400`), borrower quota at 3 (`400 EXCEEDS_ACTIVE_QUOTA`), `loanDurationDays > maxDays` (`400 INVALID_LOAN_DURATION`), or inactive/missing borrower (`400/404`). | Rejects cleanly with **strictly zero DB mutations** across `Loan`, `BorrowRequest`, `EquipmentItem`, and `AuditLog`. | Pending (`#68`) |
+| **API-S2-10B** | `F-03`, `F-04` / `BR-04` | **Cross-Process / Cross-Client Quota Concurrency Regression:** Borrower at quota `2` executes simultaneous HTTP `POST /api/v1/requests` (Item A, app's `PrismaClient`) AND walk-in allocation on a **separate independent `PrismaClient`** executing the shared PostgreSQL `SELECT ... FOR UPDATE` row lock (Item B, distinct assets, zero shared in-memory queue). | PostgreSQL row lock serializes across independent clients: strictly one succeeds (`201`/committed) and one fails (`EXCEEDS_ACTIVE_QUOTA`); final borrower quota `=== 3`. | Pending (`#68`) |
+| **API-S2-11** | `F-05` / `FR-17` | Custodian processes return via `POST /api/v1/custodian/returns` with `returnCondition: "GOOD"` and notes. | `200 OK`, loan `RETURNED`, `returnedAt` saved, item `AVAILABLE` (`condition: GOOD`), `LOAN_RETURNED` audited. | Pending (`#68`) |
+| **API-S2-12** | `F-05` / `FR-17` | Custodian processes return of `ACTIVE` or `OVERDUE` loan with `returnCondition: "DAMAGED"`. | `200 OK`, loan `RETURNED`, item status set to `MAINTENANCE` and `condition = DAMAGED`, `LOAN_RETURNED` audited. | Pending (`#68`) |
+| **API-S2-13** | `F-05` / `BR-07` | Duplicate return on already `RETURNED` loan; invalid `returnCondition`; missing loan. | `409 LOAN_ALREADY_RETURNED`; `400 INVALID_RETURN_CONDITION`; `404 LOAN_NOT_FOUND`; zero audit write. | Pending (`#68`) |
+| **API-S2-14** | `F-06` / `FR-18`, `BR-04` | Past-due `ACTIVE` loan checked via read endpoints (read-only flags) and transitioned via `POST /api/v1/custodian/loans/sync-overdue`; verify retained `seed_loan_checked_out` remains `ACTIVE` (`skippedProtectedCount >= 1`) while synthetic eligible past-due loan transitions `ACTIVE -> OVERDUE` once (`LOAN_MARKED_OVERDUE`, zero duplicate audit on repeat call); verify `OVERDUE` loan counts toward quota 3 in both paths. | Protected loan preserved intact; eligible synthetic loan marked `OVERDUE` with single `LOAN_MARKED_OVERDUE` audit; `OVERDUE` counts in `BR-04` quota across both paths. | Pending (`#68`) |
+| **API-S2-15** | `F-06` / `BR-06` | **Fixed-Clock Expiry, Protected Fixtures & Boundary Races:** (a) Read `GET /api/v1/items` causes 0 mutations; (b) `47h59m59s` stays `PENDING`; (c) exact `48h00m00s` & `49h` expire atomically via sweep (`EXPIRED` + `AVAILABLE` + single `REQUEST_EXPIRED` audit); (d) pre-rollout fixture (`createdAt < policyEffectiveAt`, e.g. retained `CPE-OSC-002`/`CPE-FPG-001`) stays `PENDING`/`RESERVED`; (e) Cancel, Reject, and Normal Checkout at exact `48h00m00s` commit boundary expiry (`seed_user_system`) and return `409 REQUEST_EXPIRED`; (f) mismatched/raced partial update during `expire-stale` rolls back per-item transaction cleanly with 0 partial mutations and 0 duplicate `REQUEST_EXPIRED` audits. | All fixed-clock boundary, rollout protection, per-item rollback, attribution, and atomic consistency assertions pass cleanly. | Pending (`#68`) |
+| **API-S2-16** | `F-07` / `FR-19` | Query unfiltered `GET /api/v1/items` (Sprint 1 contract compatibility) AND filtered `?search=DS1054Z`, `?category=FPGA`, `?status=MAINTENANCE`, combined filters, and invalid `?status=BOGUS`. | Unfiltered & filtered responses return `{ data: EquipmentItem[], meta: { total, categories, timestamp } }` with `loanPolicy`; `meta.categories` lists all categories even when `data` is narrowed; invalid status returns `400 INVALID_STATUS_FILTER`. | Pending (`#68`) |
+| **API-S2-17** | All S2/S3 / `AC-S2-18`, `NFR-02` | **Full Endpoint Role & Auth Matrix:** Send unauthenticated (`401`) and wrong-role (`403`) calls to all Sprint 2 & Sprint 3 endpoints (`POST /custodian/items`, `PATCH /custodian/items/:id/status`, `POST /requests/:id/cancel`, `GET /custodian/borrowers`, `POST /custodian/requests/:id/reject`, `POST /custodian/checkouts/walk-in`, `POST /custodian/returns`, `POST /custodian/requests/expire-stale`, `POST /custodian/loans/sync-overdue`, `GET /custodian/logs`). | 100% of matrix probes return expected `401 UNAUTHENTICATED` or `403 FORBIDDEN_ROLE` with zero data leakage or mutation. | Pending (`#68`) |
+| **PERF-S2-01** | `F-07` / `NFR-04` | Seed `55` temporary `EquipmentItem` records and measure 20 sequential `GET /api/v1/items?search=CPE&status=AVAILABLE` requests locally. | `p95` response latency `< 200 ms` measured and recorded with sample timings. | Pending (`#68`) |
+
+### 2.2 Frontend & E2E Test Cases (`Sprint 2`)
+
+| Test ID | Feature / Req | Scenario & Verification Steps | Expected Result | Implementation Status |
+| :--- | :--- | :--- | :--- | :--- |
+| **UI-S2-01** | `F-07` | Filter controls in `Catalog.tsx` send `search`, `category`, and `status` query parameters to `/api/v1/items`, keep Category `<select>` options from `meta.categories`, and render empty state on 0 matches. | Search input, category select, status select, and reset button behave cleanly. | Pending (`#68`) |
+| **UI-S2-02** | `F-03`, `F-06` | `MyRequests.tsx` displays `Cancel Request` on `PENDING`, displays `OVERDUE` badge + days overdue, and displays `rejectionReason` on rejected requests. | Cancel calls `POST /api/v1/requests/:id/cancel` and refreshes; overdue warning & rejection reason render clearly. | Pending (`#68`) |
+| **UI-S2-03** | `F-04`, `F-05` | `CustodianDesk.tsx` opens Walk-in modal, Reject modal (requires reason), and Return modal (selects `DAMAGED`/`GOOD`) plus `OVERDUE` badges and maintenance buttons. | Submits expected API payloads and enforces bounded `loanDurationDays` preview validation. | Pending (`#68`) |
+| **UI-S2-04** | `F-02` | `CustodianDesk.tsx` Inventory Manager tab creates new item (`POST /custodian/items`) and changes status (`PATCH /custodian/items/:id/status`). | Form validation works; reserved/checked-out items disable status dropdown. | Pending (`#68`) |
+| **E2E-S2-01** | `F-03`, `F-07` | Playwright borrower searches catalog -> reserves item -> cancels own pending request -> item returns to `AVAILABLE`. | End-to-end UI state persists across reload. | Pending (`#68`) |
+| **E2E-S2-02** | `F-04`, `F-05`, `F-08` | Playwright custodian performs reject + walk-in checkout + return -> inspects Audit History tab (`F-08`). | Loan closes, item restores, and audit log events display in browser. | Pending (`#68`) |
+| **E2E-S2-03** | `NFR-06` | Playwright loads Catalog, My Requests, and Custodian Desk at `375x812`, `768x1024`, and `1280x800`. | `document.documentElement.scrollWidth <= window.innerWidth` at every breakpoint. | Pending (`#68`) |
+
+---
+
+## 3. Sprint 3 Test Suite Matrix (`F-08`)
+
+### 3.1 Delivered in Deliverable 2 (Phase 1 — `FR-20`, `BR-08`, `NFR-05`)
+
+| Test ID | Feature / Req | Scenario & Verification Steps | Expected Result | Implementation Status |
+| :--- | :--- | :--- | :--- | :--- |
+| **API-S3-01** | `F-08` / `FR-20`, `BR-08` | **Complete 10-Transition Atomic Audit & `4xx` Outcome Coverage:** Trigger all 10 transitions (`ITEM_CREATED`, `ITEM_STATUS_UPDATED`, `REQUEST_SUBMITTED`, `REQUEST_CANCELLED`, `REQUEST_REJECTED`, `REQUEST_EXPIRED`, `CHECKOUT_RECORDED`, `WALKIN_CHECKOUT`, `LOAN_MARKED_OVERDUE`, `LOAN_RETURNED`), purely rejected no-op `4xx` calls, and a committed `>= 48h` boundary expiry (`409 REQUEST_EXPIRED`). | Committed transitions write atomic `AuditLog` with exact `entityId`, distinct subject IDs, and actor (`user`/`custodian`/`seed_user_system`); rejected no-ops write **0** audit rows; committed boundary expiry (`409 REQUEST_EXPIRED`) writes **1** `REQUEST_EXPIRED` (`seed_user_system`) audit row and **0** cancel/reject/checkout rows. | Pending (`#68`) |
+| **API-S3-02** | `F-08` / `FR-20`, `NFR-02` | Query `GET /api/v1/custodian/logs?action=...&itemId=...&limit=10` as Custodian, Borrower, and Anonymous; test invalid `limit`. | `200 OK` newest-first for Custodian; `403` for Borrower; `401` for Anonymous; `400 INVALID_QUERY` on invalid `limit`. | Pending (`#68`) |
+| **API-S3-03** | `F-08` / `AC-S3-04`, `NFR-05` | **Persistence Across Reconnection & Restart:** Create item, execute walk-in checkout + return, disconnect test `PrismaClient`, instantiate fresh `PrismaClient` / query Express app again, and verify post-deploy persistence on live Cloud Run. | Created equipment, closed `RETURNED` loan, and `AuditLog` trail remain persisted with zero data loss across reconnection/restart. | Pending (`#68`) |
+| **UI-S3-01** | `F-08` / `FR-20` | Render `CustodianDesk.tsx` Audit History tab with log payload (including `seed_user_system`) and switch `action` filter. | Audit entries render asset tag, action badge, actor name (`System Automation` for `seed_user_system`), and timestamp cleanly. | Pending (`#68`) |
+
+### 3.2 Remaining for Final Delivery (`before 13 Dec 2026` — `FR-21`, `UAT`)
+
+| Test ID | Feature / Req | Planned Scenario | Target Milestone | Current Status |
+| :--- | :--- | :--- | :--- | :--- |
+| **API-S3-05** | `F-08` / `FR-21` | `GET /api/v1/custodian/reports/summary` validates utilization ratio, overdue count, and category counts (`CUSTODIAN` only). | Final Delivery (13 Dec) | **Planned — Not Yet Implemented** |
+| **UI-S3-02** | `F-08` / `FR-21` | Custodian Analytics panel renders summary metrics from `reports/summary` without overflow. | Final Delivery (13 Dec) | **Planned — Not Yet Implemented** |
+| **UAT-FINAL-01** | Full System | Independent Lab 6-style full regression & partner UAT retest on final deployed release candidate. | Final Delivery (13 Dec) | **Planned — Not Yet Executed** |
+
+---
+
+## 4. TDD RED → GREEN Execution Record
+
+*To be populated during Issue `#68` implementation PR (`feat/sprint2-3-delivery`):*
+- **RED Commit SHA:** `Pending (#68)`
+- **GREEN Commit SHA:** `Pending (#68)`
+- **Verification Scope:** Server (`Vitest + Supertest`), Client (`Vitest + RTL`), Build (`npm run build`), Playwright Chromium E2E + `NFR-06` viewports, Docker CI, and Cloud Run live checks (preserving `CPE-OSC-002`, `CPE-FPG-001`, and `seed_loan_checked_out`).

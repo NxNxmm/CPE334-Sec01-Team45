@@ -3,10 +3,10 @@
 ## CPE Equipment & Hardware Inventory and Borrowing System (EquipFlow)
 
 **Document ID:** `SDS-SYS-01`  
-**Version:** `1.2.0` (Lab 7 Maintenance Revision `#57` / `#58`)  
-**Status:** Approved (Maintained Sprint 1 Revision Proposed)
-**Deliverable:** Project Deliverable 1 — Part C  
-**Due Date:** 15 November 2026 at 23:59 (Aligned with LEB2)  
+**Version:** `1.3.2` (PR `#69` Review Revision)  
+**Status:** Updated for Review (`#67`)  
+**Deliverable:** Project Deliverable 2 — Updated System-Level SDS  
+**Due Date:** 29 November 2026 at 23:59 (Aligned with LEB2)  
 
 ---
 
@@ -18,7 +18,7 @@ EquipFlow is structured as a **modular full-stack application** composed of thre
 
 1. **Client Tier (Presentation):** Single Page Application (SPA) built with React 18, Vite, and TypeScript.
 2. **Application / API Tier (Business Logic):** RESTful service built with Node.js, Express, and TypeScript, structured into Controllers, Services, and Domain Validators.
-3. **Persistence Tier (Data):** Relational database managed through Prisma ORM (SQLite for local deterministic development and testing; PostgreSQL in a Docker container for production / GCP deployment).
+3. **Persistence Tier (Data):** Relational database managed through Prisma ORM (`PostgreSQL 16` via Docker Compose locally, `postgres:16-alpine` in GitHub Actions CI, and managed GCP Cloud SQL PostgreSQL in production; historical `v0.1.0-sprint1` initially targeted SQLite before Lab 5 database unification).
 
 ```mermaid
 graph TD
@@ -38,7 +38,7 @@ graph TD
 
     subgraph Data Tier ["Persistence Tier (Prisma ORM)"]
         Prisma[Prisma Client]
-        DB[(Local SQLite / GCP Cloud SQL PostgreSQL)]
+        DB[(Local Docker PostgreSQL 16 / GCP Cloud SQL)]
     end
 
     UI -->|HTTP / JSON REST API with Bearer Token| AuthMW
@@ -59,7 +59,7 @@ graph TD
 | **Styling & UI** | **Bootstrap 5** | `5.3.x` | Clean, standardized utility classes, responsive grid system (mobile/tablet/desktop), and zero styling overhead. |
 | **Backend Runtime** | **Node.js + Express** | `22.x` / `4.21.x` | Lightweight, fast event-driven HTTP request handling with robust middleware support for auth and role checks. |
 | **ORM / Data Access** | **Prisma ORM** | `5.22.x` | Type-safe queries, automated database migrations, declarative schema definition, and seamless seed scripting. |
-| **Database Engine** | **SQLite (Dev/Test)**<br>**PostgreSQL (GCP)** | SQLite 3<br>PostgreSQL 16 | SQLite provides zero-dependency, isolated, deterministic local testing. PostgreSQL on GCP Cloud SQL provides production durability for Lab 5. |
+| **Database Engine** | **PostgreSQL 16 (Local Docker, CI & GCP)** | PostgreSQL 16 | Unified relational engine across local development (`docker-compose`), GitHub Actions CI, and GCP Cloud SQL for parity and concurrency locking. |
 | **Testing Tools** | **Vitest**, **Supertest**, **Playwright** | Vitest 2.x<br>Supertest 7.x<br>Playwright 1.63.x | Vitest for lightning-fast unit and domain rule testing; Supertest for API and auth integration; Playwright for browser E2E journeys. |
 
 ### 1.3 Communication & Business Rule Enforcement Boundary
@@ -205,7 +205,18 @@ erDiagram
 * `checkedOutAt` (DateTime, Default `now()`).
 * `dueDate` (DateTime, Not Null) — Authoritative deadline calculated under `BR-05` (`checkedOutAt + loanDurationDays days`, defaulting to category policy: `Measurement=3`, `FPGA=5`, `Microcontrollers/Fallback=7`; historical active loans immutable).
 * `returnedAt` (DateTime, Nullable).
+* `returnNotes` (String, Nullable).
 * `returnCondition` (Enum, Nullable).
+
+#### 5. `AuditLog` Entity (`FR-20`, `BR-08`)
+
+* `id` (String, UUID/CUID, Primary Key)
+* `entityType` (String, Not Null) — Logical event target type (`EquipmentItem`, `BorrowRequest`, `Loan`).
+* `entityId` (String, Foreign Key $\rightarrow$ `EquipmentItem.id`, Not Null) — Links every transition event to its hardware asset for schema-enforced relational integrity.
+* `action` (String, Not Null) — Immutable event code (`ITEM_CREATED`, `ITEM_STATUS_UPDATED`, `REQUEST_SUBMITTED`, `REQUEST_CANCELLED`, `REQUEST_REJECTED`, `REQUEST_EXPIRED`, `CHECKOUT_RECORDED`, `WALKIN_CHECKOUT`, `LOAN_MARKED_OVERDUE`, `LOAN_RETURNED`).
+* `details` (String, Nullable) — Sanitized JSON metadata capturing distinct subject IDs (`itemId`, plus `requestId` / `loanId`), `fromStatus`, `toStatus`, `actorMode`, condition, and notes.
+* `performedById` (String, Foreign Key $\rightarrow$ `User.id`, Not Null) — Accountable actor (`BR-08`); automated system transitions attribute `seed_user_system` (`isActive: false`, login-blocked system actor) rather than misattributing borrowers.
+* `timestamp` (DateTime, Default `now()`).
 
 ---
 
@@ -220,18 +231,21 @@ The UI provides distinct views based on authenticated role identity:
     ├── Login View (/login)
     
 [ Authenticated: Borrower ]
-    ├── Catalog Browser View (/catalog)
-    │     └── Item Detail Modal (Specs, Status, "Request Item" button)
+    ├── Catalog Browser View (/catalog) [Sprint 1 + Sprint 2 Search & Filter]
+    │     └── Item Detail Modal (Specs, Status, Loan Policy, "Request Item" button)
     └── My Requests & Loans View (/my-requests)
-          ├── Active Loans List (Item details, Checked out date, Due date)
-          └── Pending Requests List (Status badges: PENDING, APPROVED)
+          ├── Active & Overdue Loans List (Overdue warning badge, Checked out date, Due date)
+          └── Requests History List (PENDING + "Cancel Request", APPROVED, REJECTED reason, CANCELLED, EXPIRED)
 
 [ Authenticated: Custodian ]
     ├── Custodian Operations Desk (/custodian/desk)
-    │     ├── Pending Requests Queue ("Approve & Checkout", "Reject" actions)
-    │     └── Active Loans Queue ("Process Return" action)
+    │     ├── Toolbar ("+ Walk-in Checkout" modal, "Run 48h Expiration Check")
+    │     ├── Pending Requests Queue ("Approve & Checkout" with policy override, "Reject" reason modal)
+    │     └── Active & Overdue Loans Queue ("OVERDUE" badges, "Process Return" & condition modal)
     ├── Inventory Catalog Manager (/custodian/inventory) [Sprint 2]
-    └── System Audit Logs View (/custodian/logs) [Sprint 3]
+    │     └── Add Equipment Form & Status Manager (AVAILABLE | MAINTENANCE | RETIRED)
+    ├── Audit History View (/custodian/logs) [Sprint 3 Phase 1]
+    └── Custodial Analytics Summary [Sprint 3 Phase 2 — Planned for Final Delivery]
 ```
 
 ### 3.2 Shared UI Behaviors
@@ -293,18 +307,23 @@ All endpoints strictly use the `/api/v1/` prefix:
 | `POST /api/v1/auth/login` | **Allowed** | Allowed | Allowed | Public authentication | Sprint 1 |
 | `POST /api/v1/auth/logout` | Denied (401) | **Allowed** | **Allowed** | Server records revocation; token rendered invalid | Sprint 1 |
 | `GET /api/v1/auth/me` | Denied (401) | **Allowed** | **Allowed** | Returns authenticated profile and role | Sprint 1 |
-| `GET /api/v1/items` | Denied (401) | **Allowed** | **Allowed** | View all catalog items and statuses | Sprint 1 |
-| `GET /api/v1/items/:id` | Denied (401) | **Allowed** | **Allowed** | View single item details and specifications | Sprint 1 |
-| `POST /api/v1/requests` | Denied (401) | **Allowed** | Denied (403) | Item must be `AVAILABLE` (`BR-01`); Active Quota $\le 3$ (`BR-04`) | Sprint 1 |
-| `GET /api/v1/requests/my` | Denied (401) | **Allowed** | Denied (403) | Filtered strictly by authenticated `userId` (`FR-11`) | Sprint 1 |
-| `POST /api/v1/requests/:id/cancel` | Denied (401) | **Allowed** | Denied (403) | Can only cancel owned pending requests | Sprint 2 |
-| `GET /api/v1/custodian/requests` | Denied (401) | Denied (403) | **Allowed** | Lists all pending department requests | Sprint 1 |
-| `POST /api/v1/custodian/checkouts` | Denied (401) | Denied (403) | **Allowed** | Item must be `RESERVED` for matching request (`BR-01`, `BR-02`); optional `loanDurationDays` within category bounds (`BR-05`, `400 INVALID_LOAN_DURATION`) | Sprint 1 |
-| `POST /api/v1/custodian/checkouts/walk-in` | Denied (401) | Denied (403) | **Allowed** | Item must be `AVAILABLE` for walk-in (`FR-15`) | Sprint 2 |
-| `POST /api/v1/custodian/requests/:id/reject` | Denied (401) | Denied (403) | **Allowed** | Custodian rejects with reason; item $\rightarrow$ `AVAILABLE` | Sprint 2 |
-| `POST /api/v1/custodian/returns` | Denied (401) | Denied (403) | **Allowed** | Custodian records return condition; item $\rightarrow$ `AVAILABLE` | Sprint 2 |
-| `POST /api/v1/custodian/items` | Denied (401) | Denied (403) | **Allowed** | Custodian registers new equipment asset | Sprint 2 |
-| `PATCH /api/v1/custodian/items/:id/status` | Denied (401) | Denied (403) | **Allowed** | Custodian marks item `MAINTENANCE` or `RETIRED` | Sprint 2 |
+| `GET /api/v1/items` | Denied (401) | **Allowed** | **Allowed** | Strictly read-only catalog query returning `data: EquipmentItem[]` with `loanPolicy` and `meta: { total, categories, timestamp }`; supports optional `search`, `category`, `status` | Sprint 1 & 2 |
+| `GET /api/v1/items/:id` | Denied (401) | **Allowed** | **Allowed** | Strictly read-only single item details and specifications | Sprint 1 |
+| `POST /api/v1/requests` | Denied (401) | **Allowed** | Denied (403) | Item must be `AVAILABLE` (`BR-01`); PostgreSQL `SELECT ... FOR UPDATE` row lock enforcing Active Quota (`PENDING + ACTIVE + OVERDUE`) $\le 3$ (`BR-04`) | Sprint 1 & 2 |
+| `GET /api/v1/requests/my` | Denied (401) | **Allowed** | Denied (403) | Read-only scoped to authenticated `userId` (`FR-11`), dynamically surfaces overdue flags | Sprint 1 & 2 |
+| `POST /api/v1/requests/:id/cancel` | Denied (401) | **Allowed** | Denied (403) | Ownership check (`403 FORBIDDEN_OWNERSHIP`); enforces 48h `BR-06` boundary atomically | Sprint 2 |
+| `GET /api/v1/custodian/requests` | Denied (401) | Denied (403) | **Allowed** | Read-only pending requests + active/overdue loans with `loanPolicy` & dynamic overdue flags | Sprint 1 & 2 |
+| `GET /api/v1/custodian/borrowers` | Denied (401) | Denied (403) | **Allowed** | Lists active borrowers (`isActive: true`) for Walk-in Checkout selection | Sprint 2 |
+| `POST /api/v1/custodian/checkouts` | Denied (401) | Denied (403) | **Allowed** | Item must be `RESERVED` for matching request (`BR-01`, `BR-02`); optional `loanDurationDays` within category bounds (`BR-05`); atomic 48h boundary guard | Sprint 1 & 2 |
+| `POST /api/v1/custodian/checkouts/walk-in` | Denied (401) | Denied (403) | **Allowed** | PostgreSQL `SELECT ... FOR UPDATE` row lock & single transaction (`AVAILABLE -> CHECKED_OUT`), `BR-04` quota + `BR-05` bounds; zero mutation on rejection | Sprint 2 |
+| `POST /api/v1/custodian/requests/:id/reject` | Denied (401) | Denied (403) | **Allowed** | Requires non-blank `rejectionReason`; enforces 48h boundary atomically; item $\rightarrow$ `AVAILABLE` | Sprint 2 |
+| `POST /api/v1/custodian/requests/expire-stale` | Denied (401) | Denied (403) | **Allowed** | Expires post-rollout (`createdAt >= BR06_EFFECTIVE_AT`) `PENDING` requests at `>= 48h` per-item atomically (`BR-06`), preserving protected fixtures | Sprint 2 |
+| `POST /api/v1/custodian/loans/sync-overdue` | Denied (401) | Denied (403) | **Allowed** | Persists eligible `ACTIVE -> OVERDUE` transitions once per loan (`LOAN_MARKED_OVERDUE`) while preserving `seed_loan_checked_out` | Sprint 2 |
+| `POST /api/v1/custodian/returns` | Denied (401) | Denied (403) | **Allowed** | Enforces unidirectional `BR-07`; sets condition; item $\rightarrow$ `AVAILABLE` (or `MAINTENANCE` if `DAMAGED`) | Sprint 2 |
+| `POST /api/v1/custodian/items` | Denied (401) | Denied (403) | **Allowed** | Custodian registers new equipment asset (`409` on duplicate tag/serial) | Sprint 2 |
+| `PATCH /api/v1/custodian/items/:id/status` | Denied (401) | Denied (403) | **Allowed** | Custodian marks item `AVAILABLE`, `MAINTENANCE`, or `RETIRED` (`409` if reserved/checked out) | Sprint 2 |
+| `GET /api/v1/custodian/logs` | Denied (401) | Denied (403) | **Allowed** | Filterable append-only `AuditLog` history (`FR-20`) | Sprint 3 (Phase 1) |
+| `GET /api/v1/custodian/reports/summary` | Denied (401) | Denied (403) | **Allowed** | Utilization & overdue summary metrics (`FR-21`, Planned for Final Delivery) | Sprint 3 (Phase 2) |
 
 ### 3.5 Single JWT Transport & Per-Token Revocation Contract
 
