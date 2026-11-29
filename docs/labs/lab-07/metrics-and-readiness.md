@@ -1,14 +1,14 @@
 # Lab 7 Project Metrics, Release Readiness & Retrospective
 
 **Document ID:** `METRICS-READY-LAB7-01`  
-**Version:** `1.0.0`  
+**Version:** `1.0.1`  
 **Date:** 2026-11-29  
 **Team:** `TH-045_P2` — Norawit Mahaprom (`67070501026`, `@NxNxmm`) & Pawarisa Thongchua (`67070501032`, `@itspxsh`)  
 **Repository:** `https://github.com/NxNxmm/CPE334-Sec01-Team45`  
 **Tracking Issue:** `#60` (`L7-4`)  
 **Metrics Snapshot Timestamp:** `2026-11-29T12:24:45Z` (`2026-11-29 19:24:45 ICT`)  
 **Observation Window:** `2026-11-12` (Sprint 1 creation) through `2026-11-29T12:24:45Z` (post-deploy on `main` `45606f4`)  
-**Maintained Release Target:** `main` commit `45606f438183e868cb0036c45387cfaed3f3b1c9` · Live URL `https://equipflow-ddqo5fpv2a-as.a.run.app` · Deploy Run `#46259921877`
+**Maintained Release Target:** `main` commit `45606f438183e868cb0036c45387cfaed3f3b1c9` (tag `v0.2.1-lab7`) · Revision `equipflow-00011-s8l` (`100%` traffic) · URL `https://equipflow-ddqo5fpv2a-as.a.run.app` · Deploy Run `#46259921877`
 
 ---
 
@@ -22,7 +22,7 @@
 | **`M-02`** | **Merged PRs:** Pull Requests merged into `sprint-1-staging` or `main` over total opened PRs | Full repository PR history (`2026-11-12`–`2026-11-29`) | `2026-11-29T12:24:45Z` (`19:24:45 ICT`) | **`32 / 34` merged (`94.1%`)**; `2` closed unmerged (`#34` intentional gate proof, `#39` superseded); `0` open | GitHub Pulls API (`GET /pulls`); **Table 1.3** |
 | **`M-03`** | **Automated Test Results:** Total passing assertions across Backend Vitest+Supertest (PostgreSQL 16), Frontend Vitest+RTL, and Playwright Chromium E2E on maintained Sprint 1 code | Maintained Sprint 1 (`6ed5d12` / `main` `45606f4`, identical code tree) | `2026-11-29T11:19:47Z` (local E2E+Vitest) & `12:01:05Z` (CI Run `#46259921877`) | **`79 / 79` passed (`100.0%`)**, **`0` failed, `0` skipped** (`49/49` server in `9.14s`, `25/25` client in `6.72s`, `5/5` E2E in `15.8s`; CI confirmed `49/49` server + `25/25` client on `45606f4`) | `docs/labs/lab-07/evidence/green-test-output.txt` & GitHub Actions Run `#46259921877` |
 | **`M-04`** | **UAT & Maintenance Defect Status (EquipFlow):** Resolved & accepted EquipFlow defects by severity over total confirmed incoming/maintenance defects | Lab 6 UAT (`v0.1.0-sprint1` / `0ecf793`) through Lab 7 post-deploy (`45606f4`) | `2026-11-29T12:24:45Z` (`19:24:45 ICT`) | **`2 / 2` resolved (`100.0%`)**; **`0` Critical / `0` Major / `0` Minor open** (`DEF-EF-01` `#52` & `DEF-EF-02` `#53` closed `2026-11-28`, `0` new defects in Lab 7; partner Appointly outgoing findings: `2` Major resolved/retested + `1` Minor accepted limitation) | `docs/labs/lab-06/defect-triage.md`, `acceptance-record.md`, & `deployment-verification.md` |
-| **`M-05`** | **CI & Deployment Run Outcomes:** Workflow runs concluding `success` over total completed GitHub Actions runs (`CI - Test & Docker` & `Deploy EquipFlow to Cloud Run`) | Full CI/CD history (`2026-11-18`–`2026-11-29`); sub-window Labs 6–7 (`2026-11-26`–`2026-11-29`) | `2026-11-29T12:24:45Z` (`19:24:45 ICT`) | **`67 / 71` passed (`94.4%`)**, `4` failed overall (`CI - Test & Docker`: `58/61` = `95.1%`; `Deploy`: `9/10` = `90.0%`); **Labs 6–7 window: `26 / 26` passed (`100.0%`)** | GitHub Actions Runs API (`total_count=71`); **Table 1.4** |
+| **`M-05`** | **CI & Deployment Run Outcomes:** Workflow runs concluding `success` over total completed GitHub Actions runs (`CI - Test & Docker` & `Deploy EquipFlow to Cloud Run`) | Full CI/CD history (`2026-11-16T19:36:10Z` starting with Run `43941048983` through `2026-11-29T12:24:45Z`); recent subtotal Labs 6–7 (`2026-11-26` onward) | `2026-11-29T12:24:45Z` (`19:24:45 ICT`) | **`67 / 71` passed (`94.4%`)**, `4` failed overall (`CI - Test & Docker`: `58/61` = `95.1%`; `Deploy`: `9/10` = `90.0%`); **Labs 6–7 window (`>= 2026-11-26`): `26 / 26` passed (`100.0%`)** | GitHub Actions Runs API (`total_count=71`, earliest Run `#43941048983`); **Table 1.4** |
 
 ---
 
@@ -108,33 +108,33 @@ Although CI passed 26 consecutive runs (100.0%, 26/26) since 2026-11-26 and auto
 | `#63` | `feat/lab7-br05-category-loan-policy` → `sprint-1-staging` | Merged (`2026-11-29`) | `feat(lab7): implement BR-05 category loan policy, bounded override & preview (L7-3)` |
 | `#64` | `sprint-1-staging` → `main` | Merged (`2026-11-29`) | `release(lab7): promote maintained Sprint 1 (BR-05 category loan policy) to main` |
 
-#### Table 1.4 — CI & Deployment Run Reconciliation (`71` Total Runs: `67` Passed, `4` Failed)
+#### Table 1.4 — CI & Deployment Run Reconciliation (`71` Total Runs from `2026-11-16T19:36:10Z`: `67` Passed, `4` Failed)
 
 | Breakdown Group | Run ID(s) / Counts | Branch / Event | Conclusion & Notes |
 | :--- | :--- | :--- | :--- |
-| **Workflow Totals** | `CI - Test & Docker`: `58` success / `3` failure (`61`)<br>`Deploy EquipFlow to Cloud Run`: `9` success / `1` failure (`10`) | All branches (`PR` & `push`) | **`67 / 71` passed (`94.4%`)** |
+| **Workflow Totals (`2026-11-16`–`2026-11-29`)** | `CI - Test & Docker`: `58` success / `3` failure (`61`, starting with Run `#43941048983` at `2026-11-16T19:36:10Z` on `pull_request` `feat/lab5-ci`)<br>`Deploy EquipFlow to Cloud Run`: `9` success / `1` failure (`10`) | All branches (`PR` & `push`) | **`67 / 71` passed (`94.4%`)** *(including Nov 16 CI Run `#43941048983` `success`)* |
 | **Historical Failed Runs (`4`)** | `44601332891` (`2026-11-19`), `44737392970` (`2026-11-20`), `44739102717` (`2026-11-20`), `44904404600` (`2026-11-21`) | `test/prove-gate` (`PR #34`), `feat/lab5-wif-merge-gate` (`PR #35`), `workflow_dispatch` on `main` | Deliberate Lab 5 merge-gate failure proof (`44601332891`) + early WIF/rollback setup runs resolved in Lab 5. |
-| **Lab 7 Runs (`8` of `26` consecutive `success` since `2026-11-26`)** | `46185811277`, `46250927732` (`PR #62`)<br>`46253002433` (`push` staging)<br>`46255777099`, `46256820575` (`PR #63`)<br>`46257925224` (`push` staging)<br>`46258398859` (`PR #64`)<br>`46259921877` (`Deploy` `push main`) | `docs/lab7-contract-change`, `feat/lab7-br05-category-loan-policy`, `sprint-1-staging`, `main` | **`8 / 8` (`100.0%`) passed** — culminating in Run `#46259921877` (`main` `45606f4`) rolling out live to Cloud Run at `2026-11-29T12:04:41Z`. |
+| **Lab 7 Runs (`8` of `26` consecutive `success` since `2026-11-26`)** | `46185811277`, `46250927732` (`PR #62`)<br>`46253002433` (`push` staging)<br>`46255777099`, `46256820575` (`PR #63`)<br>`46257925224` (`push` staging)<br>`46258398859` (`PR #64`)<br>`46259921877` (`Deploy` `push main`) | `docs/lab7-contract-change`, `feat/lab7-br05-category-loan-policy`, `sprint-1-staging`, `main` | **`8 / 8` (`100.0%`) passed** — culminating in Run `#46259921877` (`main` `45606f4`, tag `v0.2.1-lab7`) rolling out **`equipflow-00011-s8l`** to Cloud Run at `2026-11-29T12:04:41Z`. |
 
 ---
 
 ## 2. Part D — Release Readiness Assessment (Maintained Sprint 1 Scope)
 
-### Release Readiness Decision: **`READY`** *(for Maintained Sprint 1 Scope)*
+### Release Readiness Decision: **`READY`** *(for Maintained Sprint 1 Scope on Verified CI + Non-Destructive Live Probes)*
 
-> **Scope Qualification:** This decision assesses **Maintained Sprint 1 (`BR-05` v2, `FR-06`, `FR-14`, plus all Sprint 1 requirements `FR-01`–`FR-14`, `BR-01`–`BR-08` core, `NFR-01`–`NFR-05`)** deployed on `main` at `45606f438183e868cb0036c45387cfaed3f3b1c9` (`Run #46259921877`). Planned Sprint 2 (`FR-07`, `FR-08`, `FR-12`, `FR-15`–`FR-18`) and Sprint 3 (`F-08`) backlog features remain cleanly deferred.
+> **Scope Qualification:** This decision assesses **Maintained Sprint 1** implementing **`FR-01`–`FR-06`, `FR-09`–`FR-11`, `FR-13`, `FR-14`, `BR-01`–`BR-05`, `BR-08`, and `NFR-01`–`NFR-03`, `NFR-05`** (`BR-05`, `FR-06`, and `FR-14` maintained in Lab 7; deployed at `45606f438183e868cb0036c45387cfaed3f3b1c9`, tag `v0.2.1-lab7`, Cloud Run revision **`equipflow-00011-s8l`**). Deferred Sprint 2 (`FR-07`, `FR-08`, `FR-12`, `FR-15`–`FR-18`, `BR-06`, `BR-07`, `NFR-04`, `NFR-06`) and Sprint 3 (`F-08`) backlog capabilities remain explicitly out of scope. Within maintained Sprint 1, mutating `BR-05` v2 checkouts (`201`), Phase 6 category-max rejection (`400`), and nested desk queue `loanPolicy` were verified in CI PostgreSQL 16 (`49/49`) and local E2E (`5/5`) rather than mutating live Cloud SQL (`Unrun on Cloud Run` per `DEPLOY-LAB7-01` §3.2).
 
 ### 2.1 Release Readiness Checklist
 
 | Area | Readiness Criterion | Observed Status & Evidence | Check |
 | :--- | :--- | :--- | :---: |
-| **1. Version & Deployed Artifact** | Release SHA, container digest, and live URL identified and immutable | `main` `45606f438183e868cb0036c45387cfaed3f3b1c9` (Release `PR #64`); runtime image `sha256:5db3e64d...`; URL `https://equipflow-ddqo5fpv2a-as.a.run.app`; Rollback=`false` | **PASS** |
+| **1. Version & Deployed Artifact** | Release SHA, tag, revision, container digest, and live URL identified | `main` `45606f438183e868cb0036c45387cfaed3f3b1c9` (Release `PR #64`, tag **`v0.2.1-lab7`**); Cloud Run revision **`equipflow-00011-s8l`** (`100%` traffic); runtime image `sha256:5db3e64d...`; URL `https://equipflow-ddqo5fpv2a-as.a.run.app` | **PASS** |
 | **2. Defects by Severity & Status** | Zero open Critical/Major/Minor defects in maintained Sprint 1 scope | `0` Critical, `0` Major, `0` Minor open (`DEF-EF-01` & `DEF-EF-02` closed & independently retested at `0ecf793`; `0` defects surfaced in Lab 7 probes) | **PASS** |
-| **3. Automated & User / Live Tests** | Full test suites and post-deploy checks pass with explicit failed/skipped counts | Automated: `49/49` server + `25/25` client (`CI Run #46259921877` & local) + `5/5` E2E Chromium (`6ed5d12`) = **`79/79` passed (`0` failed, `0` skipped)**; Prior Lab 6 partner UAT `Accepted` (`TH-017`, `2026-11-28`); Lab 7 live Cloud Run non-destructive probes (`EV-PD-01`..`08`) all **Passed** | **PASS** |
+| **3. Automated & User / Live Tests** | Full automated test counts (`failed`/`skipped` stated), UAT acceptance, and honest live probe scope | Automated: `49/49` server + `25/25` client (`CI Run #46259921877` on `45606f4`) + `5/5` E2E Chromium (`6ed5d12`) = **`79/79` passed (`0` failed, `0` skipped)**; Lab 6 UAT `Accepted` (`TH-017`, `0ecf793`). Live `equipflow-00011-s8l`: `/api/health`, `/api/ready`, SPA bundle, all `6` catalog `loanPolicy` rows, Phase 3/4/5 rejections, `401`/`403` RBAC, and before/after preserved active loans (`EV-PD-01`..`08`) passed; mutating `201` checkout, Phase 6 pending-request max check, and nested desk `loanPolicy` intentionally **unrun on Cloud Run** (`DEPLOY-LAB7-01` §3.2, covered in `49/49` CI + `5/5` E2E) | **PASS** |
 | **4. Technical Debt Tracked** | Known technical debt separated clearly from defects with owners & targets | `4` tracked non-defect items (`TD-01`–`TD-04`) logged in **Table 2.2** below | **PASS** |
 | **5. Config, Secrets & Migrations** | Zero secrets committed; Cloud Run runtime env/secrets isolated; zero migration drift | Runtime `DATABASE_URL` & `JWT_SECRET` stored in GCP Secret Manager; pre-rollout migration check succeeded cleanly (zero new schema migrations; `0` secret hits in Git) | **PASS** |
 | **6. Docs & Run Instructions** | Contracts (`CHG-LAB7-01` + 8 specs) match deployed behavior; `TD-02` logged for root `README` | All 8 contracts & `TEST-PLAN-SPRINT-01 v1.2.2` reviewed & merged in `#62`/`#63`; `README.md` local PostgreSQL/Cloud Run sync tracked as `TD-02` | **PASS** |
-| **7. Deploy & Smoke Status** | Health, readiness, SPA bundle, changed `BR-05` v2 & preserved Sprint 1 paths verified live | `deploy/smoke_test.py` `PASS` in CI + locally (`19:13 ICT`); `EV-PD-01`..`08` verified live (`19:23 ICT`) with historical loans untouched | **PASS** |
+| **7. Deploy & Smoke Status** | Health, readiness, SPA bundle, changed catalog/rejection paths & preserved Sprint 1 paths verified on live revision | `deploy/smoke_test.py` `PASS` on **`equipflow-00011-s8l`** in CI (`#46259921877`) + locally (`19:13 ICT`); `EV-PD-01`..`08` verified live (`19:23 ICT`) with all `3` pre-deploy active loans retaining exact pre-deploy `dueDate` (`DEPLOY-LAB7-01` §3.1) | **PASS** |
 
 ### 2.2 Technical Debt Register (Explicitly Distinct from Defects)
 
