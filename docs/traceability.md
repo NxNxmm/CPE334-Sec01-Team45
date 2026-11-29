@@ -54,7 +54,7 @@ This complete project traceability matrix maps all Functional Requirements (`FR-
 | **NFR-02** | Non-Funct. | `F-01`–`F-08` | Sprint 1 / 2 / 3 | `AC-S2-18`, `AC-S3-02` | `TEST-NFR-02`, `API-S2-17`, `API-S3-02` | `server/tests/sprint-1/auth.api.test.ts` (`API-01-08..09`), `sprint2-3.api.test.ts` (`API-S2-17`, `API-S3-02`) | `PASS (#68)` |
 | **NFR-03** | Non-Funct. | `F-04` | Sprint 1 / 2 | `SRS §6` (`409` concurrency) | `TEST-RULE-02`, `API-S2-10`, `API-S2-10B` | `server/tests/sprint-1/checkout.api.test.ts` (`API-01-25`), `sprint2-3.api.test.ts` (`API-S2-10B`) | `PASS (#68)` |
 | **NFR-04** | Non-Funct. | `F-07` | Sprint 2 | `AC-S2-17` (`p95 < 200ms`, `>= 50` items) | `PERF-S2-01` | `server/tests/sprint-2/sprint2-3.api.test.ts` (`PERF-S2-01` 55 items, 20 sequential filtered queries `< 200ms` p95) | `PASS (#68)` |
-| **NFR-05** | Non-Funct. | `F-02..F-08` | Sprint 1 / 2 / 3 | `AC-S3-04` | `TEST-NFR-05`, `API-S3-03`, Live Cloud Run check | `server/tests/sprint-1/health.api.test.ts`, `sprint2-3.api.test.ts` (`API-S3-03` fresh PrismaClient), live Cloud Run check upon release | `PASS Local (#68) / Cloud Run on Release` |
+| **NFR-05** | Non-Funct. | `F-02..F-08` | Sprint 1 / 2 / 3 | `AC-S3-04` | `TEST-NFR-05`, `API-S3-03`, Live Cloud Run check | `server/tests/sprint-1/health.api.test.ts`, `sprint2-3.api.test.ts` (`API-S3-03` fresh PrismaClient), `docs/sprints/sprint-2/evidence/post-deploy-live-check.txt` (Cloud Run `equipflow-00012-wrs`) | `PASS (v0.3.0-sprint2 / equipflow-00012-wrs)` |
 | **NFR-06** | Non-Funct. | All UI | Sprint 2 | `AC-S2-19` (`375/768/1280px`) | `E2E-01-04`, `E2E-S2-03` | `e2e/sprint-1/layout-a11y.spec.ts` (`E2E-01-04`), `e2e/sprint-2/sprint2-3.spec.ts` (`E2E-S2-03` `scrollWidth <= innerWidth`) | `PASS (#68)` |
 
 ---

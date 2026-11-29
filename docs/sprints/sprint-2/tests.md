@@ -88,5 +88,5 @@
   - `npm test` (PostgreSQL `equipflow_test`) → **6/6 files, 68/68 passed** (`0` failed, `0` skipped)
   - `npm run test:client` → **6/6 files, 30/30 passed** (`0` failed, `0` skipped)
   - `npm run test:e2e` (Full Chromium regression) → **8/8 passed** (`5/5` Sprint 1 access-control/checkout/override/layout/rejection + `3/3` Sprint 2/3 journeys & responsive viewports, `0` failed, `0` skipped)
-- **Live Cloud Run Verification Scope:** Pending Release PR merge to `main` (preserving `CPE-OSC-002`, `CPE-FPG-001`, and `seed_loan_checked_out`).
+- **Live Cloud Run Verification Scope:** Verified `PASS` on `main` (`e2740518bd996285c135f9df42b59143d56674ed`, tag `v0.3.0-sprint2`, Cloud Run revision `equipflow-00012-wrs`) — see [post-deploy-live-check.txt](./evidence/post-deploy-live-check.txt) (20/20 live checks passed while preserving `CPE-OSC-002`, `CPE-FPG-001`, and `seed_loan_checked_out`).
 - **Planned Final Delivery Exclusion (`13 Dec 2026`):** `API-S3-05`, `UI-S3-02` (`FR-21`), and `UAT-FINAL-01` remain unexecuted and are explicitly scheduled for Final Delivery.

@@ -1,0 +1,24 @@
+Post-Deployment Live Cloud Run Verification (Deliverable 2, Sanitized) — 2026-11-29T18:24:52Z
+Target URL: https://equipflow-ddqo5fpv2a-as.a.run.app
+Main Release Commit: e2740518bd996285c135f9df42b59143d56674ed
+----------------------------------------------------------------
+[1] GET /api/health -> HTTP 200 {'status': 'ok', 'service': 'equipflow-api'}
+[2] GET /api/ready -> HTTP 200 {'status': 'ready', 'service': 'equipflow-api', 'db': 'connected'}
+[3] Unauth GET /api/v1/items -> HTTP 401 code=UNAUTHENTICATED
+[4] Unauth GET /api/v1/custodian/logs -> HTTP 401 code=UNAUTHENTICATED
+[5] Unauth POST /api/v1/custodian/items -> HTTP 401 code=UNAUTHENTICATED
+[6] Auth login (credentials & JWTs redacted) -> Borrower HTTP 200, Custodian HTTP 200
+[7] GET /api/v1/items -> HTTP 200 count=6 categories=['FPGA', 'Measurement', 'Microcontrollers']
+[8] Filtered GET /api/v1/items?search=DS1054Z&category=Measurement -> HTTP 200 count=1
+[9] Invalid status filter -> HTTP 400 code=INVALID_STATUS_FILTER
+[10] RBAC GET /api/v1/custodian/logs -> HTTP 403 code=FORBIDDEN_ROLE
+[11] RBAC GET /api/v1/custodian/borrowers -> HTTP 403 code=FORBIDDEN_ROLE
+[12] RBAC POST /api/v1/custodian/items -> HTTP 403 code=FORBIDDEN_ROLE
+[13] RBAC POST /api/v1/custodian/returns -> HTTP 403 code=FORBIDDEN_ROLE
+[14] RBAC POST /api/v1/requests/fake-id/cancel -> HTTP 403 code=FORBIDDEN_ROLE
+[15] GET /api/v1/custodian/borrowers -> HTTP 200 activeBorrowers=2 (seed_user_system excluded)
+[16] GET /api/v1/custodian/requests -> HTTP 200 pending=['CPE-FPG-001', 'CPE-OSC-002'] activeLoans=['CPE-RPI-002(status=ACTIVE,isOverdue=True)', 'CPE-OSC-001(status=ACTIVE,isOverdue=True)', 'CPE-RPI-001(status=ACTIVE,isOverdue=False)']
+[17] Invalid return condition guard -> HTTP 400 code=INVALID_RETURN_CONDITION
+[18] Sprint 3 GET /api/v1/custodian/logs?limit=5 -> HTTP 200 returned=0
+[19] Sprint 3 Audit Log invalid limit guard -> HTTP 400 code=INVALID_QUERY
+[20] Cleanly revoked probe JWT sessions (borrower=200, custodian=200, zero secrets stored).
