@@ -1,0 +1,44 @@
+EquipFlow Sprint 2 & Sprint 3 Phase 1 — TDD RED Verification Evidence
+=========================================================================
+Date (UTC): 2026-11-29T16:11:05Z
+Branch: feat/sprint2-3-delivery
+Base Contract Commit: e584f94 (PR #67/#69 resolved contracts: SPEC-S2-S3 v1.0.2, STS-S2-S3 v1.0.2)
+Linked Implementation Issue: #68
+
+1) Server Integration & Domain Suite (`npm test`, isolated PostgreSQL equipflow_test on localhost:5433)
+Result: FAILED as expected (RED)
+Test Files: 1 failed | 5 passed (6)
+Tests:      18 failed | 49 passed (67)
+Preserved Sprint 1 Files (49/49 passed):
+  - tests/sprint-1/health.api.test.ts (11 passed)
+  - tests/sprint-1/auth.api.test.ts (13 passed)
+  - tests/sprint-1/catalog.api.test.ts (6 passed)
+  - tests/sprint-1/requests.api.test.ts (7 passed)
+  - tests/sprint-1/checkout.api.test.ts (12 passed)
+Failing New Sprint 2 & Sprint 3 Contract Tests (18/18 failed in tests/sprint-2/sprint2-3.api.test.ts):
+  - FAIL API-S2-01..04 (404/unimplemented POST /api/v1/custodian/items & PATCH /api/v1/custodian/items/:id/status)
+  - FAIL API-S2-05..06 (404/unimplemented POST /api/v1/requests/:id/cancel)
+  - FAIL API-S2-07..08 (404/unimplemented POST /api/v1/custodian/requests/:id/reject)
+  - FAIL API-S2-09..10B (404/unimplemented GET /api/v1/custodian/borrowers, walk-in checkout, and cross-client SELECT FOR UPDATE lock)
+  - FAIL API-S2-11..13 (404/unimplemented POST /api/v1/custodian/returns)
+  - FAIL API-S2-14..15 (404/unimplemented POST /api/v1/custodian/loans/sync-overdue, POST /api/v1/custodian/requests/expire-stale, read-only checks)
+  - FAIL API-S2-16 & PERF-S2-01 (unimplemented catalog query filters & meta.categories; received unfiltered 83 items instead of 55)
+  - FAIL API-S2-17 (404 on unimplemented Sprint 2 & Sprint 3 endpoints before 401/403 guards)
+  - FAIL API-S3-01..03 (404 GET /api/v1/custodian/logs, missing AuditLog rows & fresh-client verification)
+
+2) Client UI Component Suite (`npm run test:client`)
+Result: FAILED as expected (RED)
+Test Files: 1 failed | 5 passed (6)
+Tests:      5 failed | 25 passed (30)
+Preserved Sprint 1 Files (25/25 passed):
+  - tests/sprint-1/Login.test.tsx (4 passed)
+  - tests/sprint-1/AppAccessControl.test.tsx (3 passed)
+  - tests/sprint-1/Catalog.test.tsx (8 passed)
+  - tests/sprint-1/MyRequests.test.tsx (5 passed)
+  - tests/sprint-1/CustodianDesk.test.tsx (5 passed)
+Failing New Sprint 2 & Sprint 3 UI Tests (5/5 failed in tests/sprint-2/sprint2-3.ui.test.tsx):
+  - FAIL UI-S2-01: Unable to find filter search input in Catalog
+  - FAIL UI-S2-02: Unable to find OVERDUE badge / Cancel Request button in MyRequests
+  - FAIL UI-S2-03: Unable to find Reject / Walk-in Checkout / Process Return controls in CustodianDesk
+  - FAIL UI-S2-04: Unable to find Inventory Manager tab in CustodianDesk
+  - FAIL UI-S3-01: Unable to find Audit History tab in CustodianDesk
