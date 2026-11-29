@@ -24,7 +24,7 @@ describe('Sprint 1 - Login UI Component Tests', () => {
       expect(screen.getByRole('note', { name: /borrowing policy and quota/i })).toBeInTheDocument();
       expect(screen.getByText(/lending policy/i)).toBeInTheDocument();
       expect(screen.getByText(/up to 3 pending requests and active loans combined/i)).toBeInTheDocument();
-      expect(screen.getByText(/7-day standard loan period/i)).toBeInTheDocument();
+      expect(screen.getByText(/category-based loan durations/i)).toBeInTheDocument();
     });
 
     it('shows loading state and disables inputs when submitting', async () => {

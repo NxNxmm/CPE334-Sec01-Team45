@@ -2,8 +2,8 @@
 **EquipFlow Hardware Inventory & Borrowing Verification**
 
 **Document ID:** `TEST-PLAN-SPRINT-01`
-**Version:** `1.2.1` (Lab 7 Maintenance Revision `#57` / `#58`)
-**Status:** Approved (Baseline `v0.1.0-sprint1` / `e661a209`; Accepted Release `0ecf793`; Lab 7 Maintenance Cases Pending L7-3)
+**Version:** `1.2.2` (Lab 7 Maintenance Verified `#57` / `#58` / `#59`)
+**Status:** Approved & Verified (`v0.1.0-sprint1` baseline; Lab 7 `BR-05` v2 `GREEN` on `feat/lab7-br05-category-loan-policy`)
 **Target Release:** `v0.1.0-sprint1`
 
 ---
@@ -157,36 +157,42 @@ npm run test:e2e
 
 ## 5. Lab 7 Maintenance Verification Matrix (`#57` / `#58` / `#59`)
 
-Per `CHG-LAB7-01` (`v1.0.1`), these cases remain **pending implementation (`#59` / `L7-3`)** and are explicitly separated from the historic Sprint 1 baseline results in §2.
+Per `CHG-LAB7-01` (`v1.0.1`), these cases were executed first against pre-change code at Commit 1 (`ba7e973`) (`5` failed / `42` passed server on contract assertions; `5` failed on client contract assertions plus `1` selector-lookup stop on `UI-07-01` / `18` passed client) and subsequently verified **100% GREEN** in `L7-3` (`49/49` server, `25/25` client, `5/5` E2E; `0` failed, `0` skipped — total `79/79`).
 
-### 5.1 Meaningful RED Maintenance Test Cases (Pending — RED before implementation, GREEN after in `L7-3`)
+* **Verbatim RED Execution Log:** [docs/labs/lab-07/evidence/red-test-output.txt](../../labs/lab-07/evidence/red-test-output.txt)
+* **Verbatim GREEN Execution Log:** [docs/labs/lab-07/evidence/green-test-output.txt](../../labs/lab-07/evidence/green-test-output.txt)
+
+### 5.1 Meaningful RED → GREEN Maintenance Test Cases (`L7-3`)
 
 | Test ID | Type | Requirement / AC | What It Tests | Expected Result | Target Test File | Status |
 |---|---|---|---|---|---|---|
-| **API-07-01** | API | BR-05 / AC-CHK-03A | Category default durations when `loanDurationDays` is omitted (`{ requestId }`) vs. explicit JSON `null` (`{ requestId, loanDurationDays: null }`) | Both omitted and explicit `null` apply category defaults (`Measurement` → `3d`, `FPGA` → `5d`, `Microcontrollers` → `7d`), returning matching `loanDurationDays` and persisting exact DB `dueDate - checkedOutAt === expectedDays * 86,400,000 ms` | `server/tests/sprint-1/checkout.api.test.ts` | **Pending (`RED` target in L7-3)** |
-| **API-07-02** | API | BR-05 / AC-CHK-03B | Custodian valid boundary overrides (`minDays = 1` and category `maxDays`) | `1d` and category `maxDays` (`5d` Measurement, `7d` FPGA, `14d` Microcontrollers) return HTTP `201` with matching `loanDurationDays` and exact persisted DB interval | `server/tests/sprint-1/checkout.api.test.ts` | **Pending (`RED` target in L7-3)** |
-| **API-07-03** | API | BR-05 / AC-CHK-03C | Phased invalid duration & conflict precedence (JSON-valid payloads; no JSON `NaN` literal) | **Phase 3** invalid payloads (`0`, `-1`, `2.5`, `"3"`, `true`) return `400 INVALID_LOAN_DURATION` pre-lookup (even when `requestId` is missing or already checked out); **Phase 4** missing `requestId` + positive int (`6`/`99`) returns `404 REQUEST_NOT_FOUND`; **Phase 5** already-checked-out `Measurement` request + `loanDurationDays: 6` returns `409 CONCURRENT_CHECKOUT_CONFLICT`; **Phase 6** `PENDING`/`RESERVED` request + `> maxDays` (`6` Measurement / `8` FPGA / `15` Microcontrollers) returns `400 INVALID_LOAN_DURATION` with zero DB mutation | `server/tests/sprint-1/checkout.api.test.ts` | **Pending (`RED` target in L7-3)** |
-| **API-07-05** | API | FR-06 / AC-CAT-02B | `loanPolicy` metadata on `GET /api/v1/items` & `/api/v1/items/:id` | Catalog items expose `{ defaultDays, minDays, maxDays }` matching category policy | `server/tests/sprint-1/catalog.api.test.ts` | **Pending (`RED` target in L7-3)** |
-| **API-07-06** | API | FR-13, FR-14 / AC-CAT-02B | `loanPolicy` attached to pending items in `GET /api/v1/custodian/requests` | Each queued `request.item` includes `loanPolicy: { defaultDays, minDays, maxDays }` | `server/tests/sprint-1/checkout.api.test.ts` | **Pending (`RED` target in L7-3)** |
-| **UI-07-01** | UI | FR-06 / AC-CAT-02B | `Catalog` detail modal renders equipment category loan policy | Detail dialog shows `3 days default (1–5 days max)` for `Measurement` asset | `client/tests/sprint-1/Catalog.test.tsx` | **Pending (`RED` target in L7-3)** |
-| **UI-07-02** | UI | FR-14 / AC-CAT-02B | `CustodianDesk` fixed-clock preview (`Asia/Bangkok`) & bounded override payload | Under fixed clock `2026-11-29T05:00:00.000Z` (`29 Nov 2026 12:00 ICT`), opening `Measurement` item shows `loanDurationDays = 3` and `02 Dec 2026`; changing to `5` updates displayed date to `04 Dec 2026` and submits `loanDurationDays: 5` | `client/tests/sprint-1/CustodianDesk.test.tsx` | **Pending (`RED` target in L7-3)** |
-| **UI-07-03** | UI | FR-14 / AC-CHK-03C | `CustodianDesk` checkout modal blocks invalid duration client-side | Entering `6` for `Measurement` (`maxDays: 5`) shows inline validation error & blocks submit | `client/tests/sprint-1/CustodianDesk.test.tsx` | **Pending (`RED` target in L7-3)** |
-| **E2E-07-01** | E2E | FR-14, BR-05 / AC-CHK-03B | Browser custodian bounded override journey | Custodian opens `Measurement` modal (3d default), adjusts `Loan Duration (Days)` to `5`, observes concrete date update, confirms checkout, and DB persists `diffMs === 5 days` | `e2e/sprint-1/domain-journey.spec.ts` | **Pending (`RED` target in L7-3)** |
+| **API-07-01** | API | BR-05 / AC-CHK-03A | Category default durations when `loanDurationDays` is omitted (`{ requestId }`) vs. explicit JSON `null` (`{ requestId, loanDurationDays: null }`) | Both omitted and explicit `null` apply category defaults (`Measurement` → `3d`, `FPGA` → `5d`, `Microcontrollers` → `7d`), returning matching `loanDurationDays` and persisting exact DB `dueDate - checkedOutAt === expectedDays * 86,400,000 ms` | `server/tests/sprint-1/checkout.api.test.ts` | **Passed (`RED` at `ba7e973` → `GREEN`)** |
+| **API-07-02** | API | BR-05 / AC-CHK-03B | Custodian valid boundary overrides (`minDays = 1` and category `maxDays`) | `1d` and category `maxDays` (`5d` Measurement, `7d` FPGA, `14d` Microcontrollers) return HTTP `201` with matching `loanDurationDays` and exact persisted DB interval | `server/tests/sprint-1/checkout.api.test.ts` | **Passed (`RED` at `ba7e973` → `GREEN`)** |
+| **API-07-03** | API | BR-05 / AC-CHK-03C | Phased invalid duration & conflict precedence (JSON-valid payloads; no JSON `NaN` literal) | **Phase 3** invalid payloads (`0`, `-1`, `2.5`, `"3"`, `true`) return `400 INVALID_LOAN_DURATION` pre-lookup (even when `requestId` is missing or already checked out); **Phase 4** missing `requestId` + positive int (`6`/`99`) returns `404 REQUEST_NOT_FOUND`; **Phase 5** already-checked-out `Measurement` request + `loanDurationDays: 6` returns `409 CONCURRENT_CHECKOUT_CONFLICT`; **Phase 6** `PENDING`/`RESERVED` request + `> maxDays` (`6` Measurement / `8` FPGA / `15` Microcontrollers) returns `400 INVALID_LOAN_DURATION` with zero DB mutation | `server/tests/sprint-1/checkout.api.test.ts` | **Passed (`RED` at `ba7e973` → `GREEN`)** |
+| **API-07-05** | API | FR-06 / AC-CAT-02B | `loanPolicy` metadata on `GET /api/v1/items` & `/api/v1/items/:id` | Catalog items expose `{ defaultDays, minDays, maxDays }` matching category policy | `server/tests/sprint-1/catalog.api.test.ts` | **Passed (`RED` at `ba7e973` → `GREEN`)** |
+| **API-07-06** | API | FR-13, FR-14 / AC-CAT-02B | `loanPolicy` attached to pending items in `GET /api/v1/custodian/requests` | Each queued `request.item` includes `loanPolicy: { defaultDays, minDays, maxDays }` | `server/tests/sprint-1/checkout.api.test.ts` | **Passed (`RED` at `ba7e973` → `GREEN`)** |
+| **UI-07-01** | UI | FR-06 / AC-CAT-02B | `Catalog` detail modal renders equipment category loan policy | Detail dialog shows `7 days default (1–14 days max)` / `3 days default (1–5 days max)` per asset category *(note: at `ba7e973` RED stopped earlier at `View Details<span>` accessible-name lookup while `UI-01-04` captured the missing-policy RED assertion; fixed in `Catalog.tsx` and verified GREEN here)* | `client/tests/sprint-1/Catalog.test.tsx` | **Passed (`GREEN` in `L7-3`)** |
+| **UI-07-01B** | UI | FR-06 / AC-CAT-02B | `Catalog` fallback policy for inherited/prototype-named categories | Item with `category: "toString"` and omitted API `loanPolicy` renders `7 days default (1–14 days max)` safely via `Map` lookup | `client/tests/sprint-1/Catalog.test.tsx` | **Passed (`GREEN` in `L7-3`)** |
+| **UI-07-02** | UI | FR-14 / AC-CAT-02B | `CustodianDesk` fixed-clock preview (`Asia/Bangkok`) & bounded override payload | Under fixed clock `2026-11-29T05:00:00.000Z` (`29 Nov 2026 12:00 ICT`), opening `Measurement` item shows `loanDurationDays = 3` and `02 Dec 2026`; changing to `5` updates displayed date to `04 Dec 2026` and submits `loanDurationDays: 5` | `client/tests/sprint-1/CustodianDesk.test.tsx` | **Passed (`RED` at `ba7e973` → `GREEN`)** |
+| **UI-07-03** | UI | FR-14 / AC-CHK-03C | `CustodianDesk` checkout modal validates bounds in preview & submit without Date overflow | Entering `6` or overflow `99999999999999` hides estimated date, shows validation notice (`between 1 and 5 days to preview`), blocks invalid submit, and recovers when valid input restored | `client/tests/sprint-1/CustodianDesk.test.tsx` | **Passed (`RED` at `ba7e973` → `GREEN`)** |
+| **API-07-05B** | API | FR-06 / AC-CAT-02B | Catalog fallback safety for `Object.prototype`-named categories | Item with `category: "toString"` exposes `{ defaultDays: 7, minDays: 1, maxDays: 14 }` on `/items` and `/items/:id` | `server/tests/sprint-1/catalog.api.test.ts` | **Passed (`GREEN` in `L7-3`)** |
+| **E2E-07-01** | E2E | FR-14, BR-05 / AC-CHK-03B | Browser custodian bounded override journey | Custodian opens `Measurement` modal (3d default), adjusts `Loan Duration (Days)` to `5`, observes `5 days from checkout`, confirms checkout, and DB persists `diffMs === 5 days` | `e2e/sprint-1/domain-journey.spec.ts` | **Passed (`GREEN` on Chromium)** |
 
-### 5.2 Revised Sprint 1 Baseline Expectations (Pending Update Alongside Implementation in `L7-3`)
+### 5.2 Revised Sprint 1 Baseline Expectations (Updated Alongside Implementation in `L7-3`)
 
-| Test ID | Target File | What Changes from Historic Sprint 1 Assertion | Status |
+| Test ID | Target File | What Changed from Historic Sprint 1 Assertion | Status |
 |---|---|---|---|
-| **UI-01-01** | `client/tests/sprint-1/Login.test.tsx:27` | Updates static `"7-day standard loan period"` assertion to `"Category-based loan durations"`. | **Pending update in L7-3** |
-| **UI-01-04** | `client/tests/sprint-1/Catalog.test.tsx` | Extends detail-modal fixture with `loanPolicy` and asserts policy display alongside specs/serial. | **Pending update in L7-3** |
-| **UI-01-08** | `client/tests/sprint-1/CustodianDesk.test.tsx:60` | Expects `POST /api/v1/custodian/checkouts` payload for `CPE-OSC-001` (`Measurement`) to include pre-filled `loanDurationDays: 3`. | **Pending update in L7-3** |
-| **E2E-01-01** | `e2e/sprint-1/domain-journey.spec.ts:153,179` | Updates `CPE-E2E-001` (`Measurement`) checkout modal preview and persisted DB interval expectation from `7 days` to category default `3 days`. | **Pending update in L7-3** |
+| **UI-01-01** | `client/tests/sprint-1/Login.test.tsx:27` | Updated static `"7-day standard loan period"` assertion to `"Category-based loan durations"`. | **Passed (`RED` at `ba7e973` → `GREEN`)** |
+| **UI-01-04** | `client/tests/sprint-1/Catalog.test.tsx` | Extended detail-modal fixture with `loanPolicy` and asserted policy display alongside specs/serial. | **Passed (`RED` at `ba7e973` → `GREEN`)** |
+| **UI-01-08** | `client/tests/sprint-1/CustodianDesk.test.tsx:60` | Updated `POST /api/v1/custodian/checkouts` payload expectation for `CPE-OSC-001` (`Measurement`) to include pre-filled `loanDurationDays: 3`. | **Passed (`RED` at `ba7e973` → `GREEN`)** |
+| **E2E-01-01** | `e2e/sprint-1/domain-journey.spec.ts:153,179` | Updated `CPE-E2E-001` (`Measurement`) checkout modal preview and persisted DB interval expectation from `7 days` to category default `3 days`. | **Passed (`GREEN` on Chromium)** |
 
-### 5.3 Preserved Regression Checks (Expected `GREEN` Before & After `L7-3`)
+### 5.3 Preserved Regression Checks (`GREEN` Before & After `L7-3`)
 
 | Check ID | Scope / What It Verifies | Expected Behavior | Status |
 |---|---|---|---|
-| **API-01-21..26** | Existing backend checkout & fallback `'Testing'` category assertions (`server/tests/sprint-1/checkout.api.test.ts`) | `'Testing'` hits 7d fallback (`dueDate - checkedOutAt === 7d`), concurrency `409`, and custodian attribution remain green unmodified | **Regression Baseline (`GREEN` expected)** |
-| **REG-07-01** | Auth & Role Precedence (`AC-CHK-03D`) in `checkout.api.test.ts` | Unauthenticated returns `401 UNAUTHENTICATED`; `BORROWER` sending `{ requestId, loanDurationDays: 99 }` or `{ requestId, loanDurationDays: "bad" }` still returns `403 FORBIDDEN_ROLE` ahead of validation | **Regression Check (`GREEN` expected)** |
-| **REG-07-02** | Historical Active Loan Immutability (`AC-REG-01`) | Pre-existing `ACTIVE` loans (`seed_loan_checked_out` / live Cloud SQL loans) retain their exact original `dueDate` unchanged after new policy checkouts | **Regression Check (`GREEN` expected)** |
+| **API-01-21..26** | Existing backend checkout & fallback `'Testing'` category assertions (`server/tests/sprint-1/checkout.api.test.ts`) | `'Testing'` hits 7d fallback (`dueDate - checkedOutAt === 7d`), concurrency `409`, and custodian attribution remain green unmodified | **Passed (Regression `GREEN`)** |
+| **REG-07-01** | Auth & Role Precedence (`AC-CHK-03D`) in `checkout.api.test.ts` | Unauthenticated returns `401 UNAUTHENTICATED`; `BORROWER` sending `{ requestId, loanDurationDays: 99 }` or `{ requestId, loanDurationDays: "bad" }` still returns `403 FORBIDDEN_ROLE` ahead of validation | **Passed (Regression `GREEN`)** |
+| **REG-07-02** | Historical Active Loan Immutability (`AC-REG-01`) | Pre-existing `ACTIVE` loans (`seed_loan_checked_out`) retain their exact original `dueDate` unchanged after new category checkouts | **Passed (Regression `GREEN`)** |
+| **REG-07-03** | Unlisted & `Object.prototype` Category Fallback (`BR-05` v2) | Categories `'Robotics'`, `'constructor'`, and `'toString'` expose and enforce `{ minDays: 1, defaultDays: 7, maxDays: 14 }` (`14` succeeds, `15` returns `400 INVALID_LOAN_DURATION`) via `Map` lookup | **Passed (`GREEN` in `L7-3`)** |
 

@@ -83,7 +83,7 @@ test.describe('E2E-01-01: Full Domain Journey (Borrower Request to Custodian Che
     await prisma.$disconnect();
   });
 
-  test('Borrower logs in, requests available item, Custodian logs in, checks out item, and DB persists 7-day loan', async ({ page }) => {
+  test('E2E-01-01: Borrower logs in, requests Measurement item, Custodian checks out with 3-day default', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/');
 
@@ -150,7 +150,8 @@ test.describe('E2E-01-01: Full Domain Journey (Borrower Request to Custodian Che
 
     const checkoutDialog = page.getByRole('dialog', { name: /confirm physical checkout/i });
     await expect(checkoutDialog).toBeVisible();
-    await expect(checkoutDialog.getByText(/7 days from checkout/i)).toBeVisible();
+    await expect(checkoutDialog.getByLabel(/loan duration \(days\)/i)).toHaveValue('3');
+    await expect(checkoutDialog.getByText(/3 days from checkout/i)).toBeVisible();
     await checkoutDialog.getByLabel(/checkout staff notes/i).fill(`Verified student ID ${testBorrowerStudentId}; probes included.`);
     await page.screenshot({ path: path.join(screenshotDir, '06-custodian-checkout-modal.png') });
 
@@ -162,7 +163,7 @@ test.describe('E2E-01-01: Full Domain Journey (Borrower Request to Custodian Che
     await expect(activeLoansSection.getByRole('cell', { name: testAssetTag })).toBeVisible();
     await page.screenshot({ path: path.join(screenshotDir, '07-custodian-active-loans.png'), fullPage: true });
 
-    // 9. Verify persisted database records (Item = CHECKED_OUT, Request = APPROVED, Loan = ACTIVE with 7-day dueDate)
+    // 9. Verify persisted database records (Item = CHECKED_OUT, Request = APPROVED, Loan = ACTIVE with Measurement 3-day default)
     const dbItem = await prisma.equipmentItem.findUnique({ where: { id: testItemId } });
     expect(dbItem?.status).toBe(ItemStatus.CHECKED_OUT);
 
@@ -176,6 +177,76 @@ test.describe('E2E-01-01: Full Domain Journey (Borrower Request to Custodian Che
     expect(dbLoan?.custodian.email).toBe('custodian@cpe.kmutt.ac.th');
 
     const diffMs = new Date(dbLoan!.dueDate).getTime() - new Date(dbLoan!.checkedOutAt).getTime();
-    expect(diffMs).toBe(7 * 24 * 60 * 60 * 1000);
+    expect(diffMs).toBe(3 * 24 * 60 * 60 * 1000);
+  });
+
+  test('E2E-07-01: Custodian applies bounded 5-day override for Measurement equipment', async ({ page }) => {
+    const suffix = `${Date.now().toString().slice(-6)}-ov`;
+    const overrideEmail = `e2e.override.${suffix}@cpe.kmutt.ac.th`;
+    const passwordHash = await bcrypt.hash('Password123!', 10);
+    const overrideBorrower = await prisma.user.create({
+      data: {
+        email: overrideEmail,
+        passwordHash,
+        fullName: 'E2E Override Student',
+        studentOrStaffId: `670706${suffix.slice(0, 5)}`,
+        role: Role.BORROWER,
+      },
+    });
+    createdUserIds.push(overrideBorrower.id);
+
+    const overrideAssetTag = 'CPE-E2E-002';
+    const overrideItemName = 'Keysight DSOX1102G Override Test Scope';
+    const overrideItem = await prisma.equipmentItem.create({
+      data: {
+        assetTag: overrideAssetTag,
+        serialNumber: `SN-E2E-OVR-${suffix}`,
+        name: overrideItemName,
+        category: 'Measurement',
+        modelNumber: 'DSOX1102G',
+        description: 'Dedicated E2E test scope for Lab 7 bounded override.',
+        condition: ItemCondition.GOOD,
+        status: ItemStatus.AVAILABLE,
+      },
+    });
+    createdItemIds.push(overrideItem.id);
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+    await page.getByLabel(/email address/i).fill(overrideEmail);
+    await page.getByLabel(/password/i).fill('Password123!');
+    await page.getByRole('button', { name: /sign in/i }).click();
+
+    await page.getByRole('button', { name: new RegExp(`request to borrow ${overrideItemName}`, 'i') }).click();
+    const borrowDialog = page.getByRole('dialog');
+    await borrowDialog.getByRole('button', { name: /confirm request/i }).click();
+    await expect(borrowDialog.getByText(/request submitted successfully/i)).toBeVisible();
+    await borrowDialog.getByRole('button', { name: /^close$/i }).click();
+
+    const createdReq = await prisma.borrowRequest.findFirst({ where: { itemId: overrideItem.id } });
+    expect(createdReq).not.toBeNull();
+    createdRequestIds.push(createdReq!.id);
+
+    await page.getByRole('button', { name: /sign out/i }).click();
+    await page.getByLabel(/email address/i).fill('custodian@cpe.kmutt.ac.th');
+    await page.getByLabel(/password/i).fill('Password123!');
+    await page.getByRole('button', { name: /sign in/i }).click();
+
+    const requestRow = page.locator('tr', { hasText: overrideAssetTag });
+    await requestRow.getByRole('button', { name: /approve & checkout/i }).click();
+
+    const checkoutDialog = page.getByRole('dialog', { name: /confirm physical checkout/i });
+    const durationInput = checkoutDialog.getByLabel(/loan duration \(days\)/i);
+    await expect(durationInput).toHaveValue('3');
+    await durationInput.fill('5');
+    await expect(checkoutDialog.getByText(/5 days from checkout/i)).toBeVisible();
+    await checkoutDialog.getByRole('button', { name: /confirm physical checkout/i }).click();
+
+    await expect(page.getByText(new RegExp(`checkout recorded for ${overrideAssetTag}`, 'i'))).toBeVisible();
+    const dbLoan = await prisma.loan.findFirst({ where: { itemId: overrideItem.id, status: LoanStatus.ACTIVE } });
+    expect(dbLoan).not.toBeNull();
+    createdLoanIds.push(dbLoan!.id);
+    const diffMs = new Date(dbLoan!.dueDate).getTime() - new Date(dbLoan!.checkedOutAt).getTime();
+    expect(diffMs).toBe(5 * 24 * 60 * 60 * 1000);
   });
 });

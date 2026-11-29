@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { requireAuth, requireRole } from '../middlewares/auth.middleware.js';
 import { Role } from '@prisma/client';
 import { prisma } from '../prisma.js';
+import { getLoanPolicyForCategory } from '../domain/loan-policy.js';
 
 export const catalogRouter = Router();
 const catalogRoles = [Role.BORROWER, Role.CUSTODIAN];
@@ -21,10 +22,15 @@ catalogRouter.get('/', requireAuth, requireRole(catalogRoles), async (_req, res)
       },
     });
 
+    const itemsWithPolicy = items.map((item) => ({
+      ...item,
+      loanPolicy: getLoanPolicyForCategory(item.category),
+    }));
+
     res.status(200).json({
       success: true,
-      data: items,
-      meta: { total: items.length, timestamp: new Date().toISOString() },
+      data: itemsWithPolicy,
+      meta: { total: itemsWithPolicy.length, timestamp: new Date().toISOString() },
     });
   } catch (_error) {
     res.status(500).json({
@@ -63,7 +69,14 @@ catalogRouter.get('/:id', requireAuth, requireRole(catalogRoles), async (req, re
       return;
     }
 
-    res.status(200).json({ success: true, data: item, meta: { timestamp: new Date().toISOString() } });
+    res.status(200).json({
+      success: true,
+      data: {
+        ...item,
+        loanPolicy: getLoanPolicyForCategory(item.category),
+      },
+      meta: { timestamp: new Date().toISOString() },
+    });
   } catch (_error) {
     res.status(500).json({
       success: false,

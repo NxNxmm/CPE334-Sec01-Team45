@@ -143,7 +143,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
         <div className="login-policy-note mt-3" role="note" aria-label="Borrowing policy and quota">
           <span className="login-policy-pill">Lending Policy</span>
           <span className="small">
-            Up to 3 pending requests and active loans combined · 7-day standard loan period
+            Up to 3 pending requests and active loans combined · Category-based loan durations (3–7 days default, custodian override up to category max)
           </span>
         </div>
 
