@@ -10,6 +10,7 @@ const availableItem = {
   modelNumber: 'DS1054Z',
   condition: 'GOOD',
   status: 'AVAILABLE' as const,
+  loanPolicy: { defaultDays: 3, minDays: 1, maxDays: 5 },
 };
 
 const checkedOutItem = {
@@ -20,6 +21,7 @@ const checkedOutItem = {
   modelNumber: '4B',
   condition: 'EXCELLENT',
   status: 'CHECKED_OUT' as const,
+  loanPolicy: { defaultDays: 7, minDays: 1, maxDays: 14 },
 };
 
 describe('Sprint 1 - Equipment Catalog UI', () => {
@@ -84,7 +86,39 @@ describe('Sprint 1 - Equipment Catalog UI', () => {
     expect(screen.getByText('RIGOL-123')).toBeInTheDocument();
     expect(screen.getByText('Four-channel digital oscilloscope.')).toBeInTheDocument();
     expect(within(screen.getByRole('dialog')).getByText('GOOD')).toBeInTheDocument();
+    expect(within(screen.getByRole('dialog')).getByText(/3 days default \(1–5 days max\)/i)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /confirm request/i })).not.toBeInTheDocument();
+  });
+
+  it('UI-07-01: displays category loan policy inside the detail dialog', async () => {
+    global.fetch = vi.fn().mockImplementation(async (url: string) => {
+      if (url === '/api/v1/items') {
+        return { ok: true, json: async () => ({ data: [availableItem, checkedOutItem] }) };
+      }
+      if (url === `/api/v1/items/${checkedOutItem.id}`) {
+        return {
+          ok: true,
+          json: async () => ({
+            data: {
+              ...checkedOutItem,
+              serialNumber: 'RPI-888',
+              description: 'Microcontroller development kit.',
+            },
+          }),
+        };
+      }
+      if (url === '/api/v1/requests/my') {
+        return { ok: true, json: async () => ({ data: { activeQuota: { current: 0, maximum: 3 } } }) };
+      }
+      return { ok: false, json: async () => ({}) };
+    }) as typeof fetch;
+
+    render(<Catalog token="valid-token" />);
+    fireEvent.click(await screen.findByRole('button', { name: /view details for raspberry pi/i }));
+
+    const dialog = await screen.findByRole('dialog', { name: /raspberry pi/i });
+    expect(within(dialog).getByText('Loan policy')).toBeInTheDocument();
+    expect(within(dialog).getByText(/7 days default \(1–14 days max\)/i)).toBeInTheDocument();
   });
 
   it('UI-01-05: disables request button when item is unavailable', async () => {

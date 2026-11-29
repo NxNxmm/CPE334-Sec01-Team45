@@ -66,4 +66,36 @@ describe('Sprint 1 - Serialized Equipment Catalog (Feature F-02)', () => {
     expect(response.status).toBe(401);
     expect(response.body.error.code).toBe('UNAUTHENTICATED');
   });
+
+  it('API-07-05: attaches category loanPolicy metadata to catalog list and detail endpoints', async () => {
+    const listResponse = await request(app).get('/api/v1/items').set('Authorization', `Bearer ${borrowerToken}`);
+    expect(listResponse.status).toBe(200);
+    expect(listResponse.body.data).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          assetTag: 'CPE-OSC-001',
+          category: 'Measurement',
+          loanPolicy: { defaultDays: 3, minDays: 1, maxDays: 5 },
+        }),
+        expect.objectContaining({
+          assetTag: 'CPE-FPG-001',
+          category: 'FPGA',
+          loanPolicy: { defaultDays: 5, minDays: 1, maxDays: 7 },
+        }),
+        expect.objectContaining({
+          assetTag: 'CPE-RPI-001',
+          category: 'Microcontrollers',
+          loanPolicy: { defaultDays: 7, minDays: 1, maxDays: 14 },
+        }),
+      ])
+    );
+
+    const detailResponse = await request(app).get(`/api/v1/items/${itemId}`).set('Authorization', `Bearer ${custodianToken}`);
+    expect(detailResponse.status).toBe(200);
+    expect(detailResponse.body.data.loanPolicy).toEqual({
+      defaultDays: 3,
+      minDays: 1,
+      maxDays: 5,
+    });
+  });
 });
