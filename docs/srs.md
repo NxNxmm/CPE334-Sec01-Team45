@@ -3,7 +3,7 @@
 ## CPE Equipment & Hardware Inventory and Borrowing System (EquipFlow)
 
 **Document ID:** `SRS-01`  
-**Version:** `1.2.0` (Lab 7 Maintenance Revision `#57` / `#58`)  
+**Version:** `1.2.1` (Lab 7 Maintenance Revision `#57` / `#58`)  
 **Status:** Approved (Maintained Sprint 1 Revision Proposed)
 **Course:** CPE 334 Software Engineering (Semester 1/2026)  
 **Deliverable:** Project Deliverable 1 — Part A  
@@ -127,8 +127,9 @@ This causes critical operational problems:
     * `FPGA` → `defaultDays = 5`, `minDays = 1`, `maxDays = 7`
     * `Microcontrollers` → `defaultDays = 7`, `minDays = 1`, `maxDays = 14`
     * Unlisted / fallback category → `defaultDays = 7`, `minDays = 1`, `maxDays = 14`
-  * A Custodian may optionally supply an integer `loanDurationDays` within `[minDays, maxDays]`. If omitted or `null`, the system applies the category's `defaultDays`. Invalid values (`0`, negative, non-integer/float, non-number type, or `> maxDays`) are rejected with HTTP `400 Bad Request` (`INVALID_LOAN_DURATION`) without mutating item/request state.
-  * Every newly created loan persists `dueDate = checkedOutAt + loanDurationDays * 86,400,000 ms`. Pre-existing `ACTIVE` loans retain their originally persisted `dueDate` unchanged (historical data immutability).
+  * A Custodian may optionally supply an integer `loanDurationDays` within `[minDays, maxDays]`. If omitted or explicit JSON `null`, the system applies the category's `defaultDays`.
+  * Validation follows phased precedence: `401` auth → `403` role guard → Phase 3 pre-lookup shape/lower-bound check (`0`, negative, float, string, boolean → `400 INVALID_LOAN_DURATION`) → Phase 4 lookup (`404 REQUEST_NOT_FOUND`) → Phase 5 state eligibility (`409 CONCURRENT_CHECKOUT_CONFLICT`) → Phase 6 category maximum check (`loanDurationDays > maxDays` → `400 INVALID_LOAN_DURATION` with zero state mutation).
+  * Every newly created loan persists `dueDate = checkedOutAt + loanDurationDays * 86,400,000 ms` using the server's actual checkout timestamp. Pre-existing `ACTIVE` loans retain their originally persisted `dueDate` unchanged (historical data immutability).
   * In Sprint 2, the overdue processing engine evaluates this persisted `dueDate` against current system time to flag overdue loans.
 * **BR-06 (Request Expiration - Sprint 2):** A pending borrow request that is not checked out within forty-eight (48) hours of submission shall automatically expire, setting request status to `EXPIRED` and reverting the item to `AVAILABLE`.
 * **BR-07 (State Machine Immutability - Sprint 2):** Loan state transitions are strictly unidirectional: `PENDING` request $\rightarrow$ `ACTIVE` loan $\rightarrow$ `RETURNED`. A closed or returned loan cannot be reverted to `ACTIVE`.

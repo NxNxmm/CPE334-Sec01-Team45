@@ -2,8 +2,8 @@
 **EquipFlow Hardware Inventory & Borrowing Vertical Slice**
 
 **Document ID:** `SPEC-SPRINT-01`
-**Version:** `1.1.0` (Lab 7 Maintenance Revision `#57` / `#58`)
-**Status:** Approved (Baseline `v0.1.0-sprint1`; Maintained Sprint 1 Contract Proposed)
+**Version:** `1.1.1` (Lab 7 Maintenance Revision `#57` / `#58`)
+**Status:** Approved (Baseline `v0.1.0-sprint1` / `e661a209`; Accepted Release `0ecf793`; Maintained Sprint 1 Contract Proposed)
 **Target Release:** `v0.1.0-sprint1`
 **Deadline:** 15 November 2026 at 23:59 (LEB2 Assignment Checkpoint)  
 
@@ -117,18 +117,21 @@ Stakeholders require a modern, dependable, and role-governed platform:
     - `FPGA`: `minDays = 1`, `defaultDays = 5`, `maxDays = 7`
     - `Microcontrollers`: `minDays = 1`, `defaultDays = 7`, `maxDays = 14`
     - Fallback (any other category): `minDays = 1`, `defaultDays = 7`, `maxDays = 14`
-  - Custodians may pass an optional integer `loanDurationDays` (`1 <= loanDurationDays <= maxDays`) on `POST /api/v1/custodian/checkouts`; if omitted or `null`, the category's `defaultDays` applies. Invalid values (`0`, negative, float, non-number type, or `> maxDays`) must be rejected with HTTP 400 (`INVALID_LOAN_DURATION`).
-  - Every newly created loan record persists `dueDate = checkedOutAt + loanDurationDays * 86,400,000 ms`.
+  - Custodians may pass an optional integer `loanDurationDays` (`1 <= loanDurationDays <= maxDays`) on `POST /api/v1/custodian/checkouts`; if omitted or explicit JSON `null`, the category's `defaultDays` applies. Invalid values (`0`, negative, float, non-number type, or `> maxDays`) are rejected with HTTP 400 (`INVALID_LOAN_DURATION`) according to the phased checkout precedence below.
+  - Every newly created loan record persists `dueDate = checkedOutAt + loanDurationDays * 86,400,000 ms` computed from the server's actual checkout timestamp.
   - Pre-existing `ACTIVE` loans retain their persisted `dueDate` unchanged (historical data immutability).
 - **BR-08: Custodian Accountability**:
   - Every checkout record must automatically record the authenticated custodian's user ID as `custodianId`. Client payloads cannot override or omit this attribution.
 
-### Concurrency Invariant & Evaluation Order
-For state mutations (`POST /api/v1/requests`, `POST /api/v1/custodian/checkouts`), the backend enforces the following strict evaluation hierarchy:
-1. `401 Unauthorized`: Missing, invalid, or revoked Bearer token.
-2. `403 Forbidden`: Role restriction (e.g. Borrower attempting custodian checkout).
-3. `400 Bad Request`: Payload validation failure (`INVALID_REQUEST_ID`, `INVALID_CHECKOUT_NOTES`, `INVALID_LOAN_DURATION`) or business quota breach (`EXCEEDS_ACTIVE_QUOTA`).
-4. `409 Conflict`: Concurrency conflict or duplicate checkout attempt on an already transitioned asset (`CONCURRENT_CHECKOUT_CONFLICT`).
+### Concurrency Invariant & Phased Evaluation Order
+For `POST /api/v1/requests`, the backend preserves `401 -> 403 -> 400 -> 409`. For `POST /api/v1/custodian/checkouts`, because `EquipmentItem.category` (and its `maxDays`) is only available after loading the request and item, the backend enforces this strict 7-phase hierarchy:
+1. **Phase 1 — `401 Unauthorized`:** Missing, expired, malformed, or revoked Bearer token (`UNAUTHENTICATED`, `TOKEN_REVOKED`).
+2. **Phase 2 — `403 Forbidden`:** Authenticated caller lacks `CUSTODIAN` role (`FORBIDDEN_ROLE`), taking precedence even if `loanDurationDays` is invalid.
+3. **Phase 3 — `400 Bad Request` (Pre-Lookup Payload Shape & Lower Bound):** `requestId` missing/blank (`INVALID_REQUEST_ID`), non-string non-null `checkoutNotes` (`INVALID_CHECKOUT_NOTES`), or supplied non-null `loanDurationDays` that is not a finite integer `>= 1` (e.g., `0`, `-1`, `2.5`, `"3"`, `true` → `INVALID_LOAN_DURATION`). Because this phase runs prior to DB lookup, a missing or already-checked-out request paired with a Phase 3 invalid duration still returns `400 INVALID_LOAN_DURATION`.
+4. **Phase 4 — `404 Not Found`:** Target `requestId` does not exist (`REQUEST_NOT_FOUND`). Missing request + positive integer `loanDurationDays` (e.g., `6`, `99`) returns `404 REQUEST_NOT_FOUND`.
+5. **Phase 5 — `409 Conflict` (State Eligibility):** Request is not `PENDING` or item is not `RESERVED` (`CONCURRENT_CHECKOUT_CONFLICT`). Already-checked-out / non-pending request + positive integer `loanDurationDays` exceeding category max returns `409 CONCURRENT_CHECKOUT_CONFLICT`.
+6. **Phase 6 — `400 Bad Request` (Category Maximum Policy):** On a confirmed `PENDING`/`RESERVED` asset, supplied `loanDurationDays > policy.maxDays` (`> 5` Measurement, `> 7` FPGA, `> 14` Microcontrollers/fallback) aborts before writes and returns `INVALID_LOAN_DURATION`.
+7. **Phase 7 — Atomic Conditional Transition (`201` or Race `409`):** Conditional `updateMany` claims the item/request and writes `Loan` with `dueDate` derived from authoritative server `checkedOutAt` (losing concurrent race returns `409 CONCURRENT_CHECKOUT_CONFLICT`).
 
 ---
 

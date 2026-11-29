@@ -3,8 +3,8 @@
 **EquipFlow Blue Matcha Design System**
 
 **Document ID:** `UI-SPEC-SPRINT-01`
-**Version:** `1.3.0` (Lab 7 Maintenance Revision `#57` / `#58`)
-**Status:** Approved (Baseline `v0.1.0-sprint1`; Maintained Sprint 1 Contract Proposed)
+**Version:** `1.3.1` (Lab 7 Maintenance Revision `#57` / `#58`)
+**Status:** Approved (Baseline `v0.1.0-sprint1` / `e661a209`; Accepted Release `0ecf793`; Maintained Sprint 1 Contract Proposed)
 **Target Release:** `v0.1.0-sprint1`
 
 ---
@@ -193,9 +193,12 @@ Every status indicator combines distinct Blue Matcha color tokens with an explic
   - Numeric input `Loan Duration (Days)` pre-filled with the asset's `item.loanPolicy.defaultDays` (e.g., `3` for `Measurement`, `5` for `FPGA`, `7` for `Microcontrollers`).
   - Helper hint displays allowed range (e.g., `Category policy (Measurement): 3 days default, allowed 1–5 days`).
   - Client-side validation prevents non-integer or out-of-range values with clear inline error feedback matching Blue Matcha error tokens (`#FEE2E2` / `#991B1B`).
-- **Dynamic Scheduled Due Date Callout:**
-  - Boxed callout styled in **Frozen Aqua Accent** (`background: #D9F0FF; color: #31465A; border: 1px solid #B8E0FC; border-radius: 6px; padding: 12px;`) updating live as `Loan Duration (Days)` changes:
-    - `📅 Scheduled Due Date: 15 November 2026 (3 days from checkout)`
+- **Dynamic Scheduled Due Date Callout (Client Estimate Clock & Authority):**
+  - Boxed callout styled in **Frozen Aqua Accent** (`background: #D9F0FF; color: #31465A; border: 1px solid #B8E0FC; border-radius: 6px; padding: 12px;`) showing a live client-side estimate computed from the client's current clock (`new Date().getTime() + loanDurationDays * 86,400,000 ms`), formatted deterministically in **`Asia/Bangkok` (`ICT`, UTC+7)** using `en-GB` (`DD Mon YYYY`):
+    - Example under reference time `29 Nov 2026 12:00 ICT` (`2026-11-29T05:00:00.000Z`):
+      - `Measurement` default `3` days → `📅 Estimated Due Date: 02 Dec 2026 (3 days from checkout · Asia/Bangkok)`
+      - Custodian changes input to `5` days → `📅 Estimated Due Date: 04 Dec 2026 (5 days from checkout · Asia/Bangkok)`
+  - Helper text clarifies that **the authoritative persisted `Loan.dueDate` is calculated from the server's actual checkout timestamp (`checkedOutAt`)** at confirmation time rather than the client preview clock.
 - Optional Input: `Checkout Staff Notes` (e.g. "Verified student ID card. Handed over with power cord.").
 - Action Buttons: `"Cancel"` and `"Confirm Physical Checkout"`.
 - Submit Button states: Disables immediately on click and displays `"Processing checkout..."` to prevent duplicate submissions, and sends `{ requestId, loanDurationDays, checkoutNotes }`.

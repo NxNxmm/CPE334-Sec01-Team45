@@ -2,8 +2,8 @@
 **EquipFlow Hardware Inventory & Borrowing Verification**
 
 **Document ID:** `TEST-PLAN-SPRINT-01`
-**Version:** `1.2.0` (Lab 7 Maintenance Revision `#57` / `#58`)
-**Status:** Approved (Baseline `v0.1.0-sprint1`; Lab 7 Maintenance Cases Added)
+**Version:** `1.2.1` (Lab 7 Maintenance Revision `#57` / `#58`)
+**Status:** Approved (Baseline `v0.1.0-sprint1` / `e661a209`; Accepted Release `0ecf793`; Lab 7 Maintenance Cases Pending L7-3)
 **Target Release:** `v0.1.0-sprint1`
 
 ---
@@ -51,21 +51,21 @@ This document establishes the comprehensive Test Driven Development (TDD) and Te
 | **API-01-19** | API | FR-11 / AC-REQ-06 | Cross-borrower data isolation check | Borrower A cannot view Borrower B's requests/loans; query results strictly scoped | `server/tests/sprint-1/requests.api.test.ts` | **Passed** |
 | **API-01-20** | API | FR-13 / AC-CHK-01 | Custodian fetches pending triage queue | Returns HTTP 200 with pending requests, borrower details, item tags, and active loans | `server/tests/sprint-1/checkout.api.test.ts` | **Passed** |
 | **API-01-21** | API | FR-14 / AC-CHK-02 | Custodian checks out reserved item | Returns HTTP 201; item status $\rightarrow$ `CHECKED_OUT`; request status $\rightarrow$ `APPROVED`; Loan created | `server/tests/sprint-1/checkout.api.test.ts` | **Passed** |
-| **API-01-22** | API | BR-05 / AC-CHK-03 | Due date calculation check on checkout | Unlisted/fallback category (`Testing`) persists `dueDate` 7 days after `checkedOutAt`; category policies verified in `API-07-01..04` | `server/tests/sprint-1/checkout.api.test.ts` | **Passed** |
+| **API-01-22** | API | BR-05 / AC-CHK-03 | Due date calculation check on checkout (Sprint 1 baseline) | Loan record stores `dueDate` 7 days after `checkedOutAt` (uses `'Testing'` fixture category, which continues hitting 7d fallback after `BR-05` v2) | `server/tests/sprint-1/checkout.api.test.ts` | **Passed (Sprint 1 baseline)** |
 | **API-01-23** | API | BR-08 / AC-CHK-04 | Accountable custodian attribution check | Loan record stores `custodianId` matching authenticated custodian session | `server/tests/sprint-1/checkout.api.test.ts` | **Passed** |
 | **API-01-24** | API | BR-02 / AC-CHK-05 | Duplicate checkout attempt on already checked out item | Returns HTTP 409 Conflict with code `CONCURRENT_CHECKOUT_CONFLICT` | `server/tests/sprint-1/checkout.api.test.ts` | **Passed** |
 | **API-01-25** | API | BR-02 / AC-CHK-06 | Concurrent checkout calls for same pending request | Exactly 1 checkout succeeds (HTTP 201); second call returns HTTP 409 Conflict | `server/tests/sprint-1/checkout.api.test.ts` | **Passed** |
 | **API-01-26** | API | BR-03 / AC-CHK-07 | Borrower attempts to invoke checkout endpoint | Returns HTTP 403 Forbidden with code `FORBIDDEN_ROLE` | `server/tests/sprint-1/checkout.api.test.ts` | **Passed** |
 | **API-01-27** | API | BR-04 / AC-REQ-03 | Concurrent requests from same borrower exceeding quota (starts at 2, submits 2 items concurrently) | Exactly 1 request succeeds (total quota reaches 3); second request rejected with HTTP 400 (`EXCEEDS_ACTIVE_QUOTA`) | `server/tests/sprint-1/requests.api.test.ts` | **Passed** |
-| **UI-01-01** | UI | AC-AUTH-01 | Login form rendering, credentials input & submit | Form renders email/password, lending policy copy (updated to category-based policy in Lab 7), and loading state during submit | `client/tests/sprint-1/Login.test.tsx` | **Passed** |
+| **UI-01-01** | UI | AC-AUTH-01 | Login form rendering, credentials input & submit | Form renders email/password, Sprint 1 lending policy note, and loading state during submit *(see §5.2 for pending Lab 7 update)* | `client/tests/sprint-1/Login.test.tsx` | **Passed (Sprint 1 baseline)** |
 | **UI-01-02** | UI | AC-AUTH-02 | Invalid login alert banner rendering | Displays red alert banner upon HTTP 401; preserves entered email address | `client/tests/sprint-1/Login.test.tsx` | **Passed** |
 | **UI-01-03** | UI | AC-CAT-01 | Catalog grid rendering & status badges | Cards render name, category, and readable Blue Matcha status badges | `client/tests/sprint-1/Catalog.test.tsx` | **Passed** |
-| **UI-01-04** | UI | AC-CAT-02 | Detail modal opens with specs, serial number & `loanPolicy` | Clicking item opens modal with full description, serial, condition, availability, and category loan policy | `client/tests/sprint-1/Catalog.test.tsx` | **Passed** |
+| **UI-01-04** | UI | AC-CAT-02 | Detail modal opens with specs and serial number | Clicking item opens modal with full description, serial, condition, and availability *(see §5.1/§5.2 for `loanPolicy` update)* | `client/tests/sprint-1/Catalog.test.tsx` | **Passed (Sprint 1 baseline)** |
 | **UI-01-05** | UI | AC-REQ-01 | Request button disabled when item is unavailable | "Request to Borrow" button is disabled with gray badge if status != AVAILABLE | `client/tests/sprint-1/Catalog.test.tsx` | **Passed** |
 | **UI-01-06** | UI | AC-REQ-03 | Request button disabled when borrower active quota = 3 | Quota badge displays "3/3"; request buttons disable with "Limit Reached" | `client/tests/sprint-1/Catalog.test.tsx` | **Passed** |
 | **UI-01-07** | UI | AC-REQ-05 | My Requests view displays pending requests & loans | Tables render active loans and pending requests with 7-day due date | `client/tests/sprint-1/MyRequests.test.tsx` | **Passed** |
-| **UI-01-08** | UI | AC-CHK-01 | Custodian triage queue table rendering & checkout submit | Renders pending requests queue, pre-fills category `defaultDays` (`3` for `Measurement`), and submits `loanDurationDays` | `client/tests/sprint-1/CustodianDesk.test.tsx` | **Passed** |
-| **E2E-01-01** | E2E | AC-REQ-01, AC-CHK-02 | Full Domain Journey: Borrower request to Custodian checkout | Borrower logs in, requests `CPE-E2E-001` (`Measurement`) -> Custodian logs in, verifies 3-day default preview & checks out -> DB verified | `e2e/sprint-1/domain-journey.spec.ts` | **Passed** |
+| **UI-01-08** | UI | AC-CHK-01 | Custodian triage queue table rendering | Renders pending requests table with borrower name and "Approve & Checkout" button *(see §5.2 for pending Lab 7 default payload update)* | `client/tests/sprint-1/CustodianDesk.test.tsx` | **Passed (Sprint 1 baseline)** |
+| **E2E-01-01** | E2E | AC-REQ-01, AC-CHK-02 | Full Domain Journey: Borrower request to Custodian checkout | Borrower logs in, requests item -> Custodian logs in, checks out item -> DB verified *(see §5.2 for pending Lab 7 `Measurement` 3d update)* | `e2e/sprint-1/domain-journey.spec.ts` | **Passed (Sprint 1 baseline)** |
 | **E2E-01-02** | E2E | AC-REQ-02, AC-CHK-05 | Meaningful Business Rule Rejection: Duplicate booking/checkout | Attempt to request or checkout occupied asset displays human-readable error banner | `e2e/sprint-1/rejection-rules.spec.ts` | **Passed** |
 | **E2E-01-03** | E2E | AC-AUTH-06, AC-AUTH-07 | Access Control: Borrower forbidden from Custodian desk | Direct navigation to `/custodian/desk` as Borrower redirects with forbidden notice | `e2e/sprint-1/access-control.spec.ts` | **Passed** |
 | **E2E-01-04** | E2E | §4.1, §4.2 | Viewport layout audit (375px/768px/1280px) and focus rings | Real browser verification of zero horizontal scroll and visible keyboard focus rings | `e2e/sprint-1/layout-a11y.spec.ts` | **Passed** |
@@ -157,18 +157,36 @@ npm run test:e2e
 
 ## 5. Lab 7 Maintenance Verification Matrix (`#57` / `#58` / `#59`)
 
-These test cases extend `TEST-PLAN-SPRINT-01` for `BR-05` v2 (Category-Based Loan Duration Policy + Custodian Bounded Override & Real-Time Due-Date Preview). They are defined here in Part A (`#58`) prior to implementation and will be executed first as **RED** against pre-change code and then **GREEN** in `L7-3` (`#59`).
+Per `CHG-LAB7-01` (`v1.0.1`), these cases remain **pending implementation (`#59` / `L7-3`)** and are explicitly separated from the historic Sprint 1 baseline results in §2.
+
+### 5.1 Meaningful RED Maintenance Test Cases (Pending — RED before implementation, GREEN after in `L7-3`)
 
 | Test ID | Type | Requirement / AC | What It Tests | Expected Result | Target Test File | Status |
 |---|---|---|---|---|---|---|
-| **API-07-01** | API | BR-05 / AC-CHK-03A | Category default due dates when `loanDurationDays` is omitted | `Measurement` → `3d`, `FPGA` → `5d`, `Microcontrollers` → `7d`; pre-existing `ACTIVE` loan retains original `dueDate` | `server/tests/sprint-1/checkout.api.test.ts` | **Planned — RED pending L7-3** |
-| **API-07-02** | API | BR-05 / AC-CHK-03B | Custodian valid boundary overrides (`minDays` and `maxDays`) | `1d` and category `maxDays` (`5d` Measurement, `7d` FPGA, `14d` Microcontrollers) return HTTP `201` with matching `dueDate` & `loanDurationDays` | `server/tests/sprint-1/checkout.api.test.ts` | **Planned — RED pending L7-3** |
-| **API-07-03** | API | BR-05 / AC-CHK-03C | Invalid or out-of-range `loanDurationDays` rejected cleanly | `0`, `-1`, `2.5`, `"3"`, `true`, or `> maxDays` (`6` Measurement / `8` FPGA / `15` Microcontrollers) return HTTP `400 INVALID_LOAN_DURATION` with zero DB mutation | `server/tests/sprint-1/checkout.api.test.ts` | **Planned — RED pending L7-3** |
-| **API-07-04** | API | BR-03 / AC-CHK-03D | Role guard precedence even with invalid `loanDurationDays` | `BORROWER` calling `POST /api/v1/custodian/checkouts` with `{ requestId, loanDurationDays: 99 }` returns HTTP `403 FORBIDDEN_ROLE` | `server/tests/sprint-1/checkout.api.test.ts` | **Planned — RED pending L7-3** |
-| **API-07-05** | API | FR-06 / AC-CAT-02B | `loanPolicy` metadata on `GET /api/v1/items` & `/api/v1/items/:id` | Catalog items expose `{ defaultDays, minDays, maxDays }` matching category policy | `server/tests/sprint-1/catalog.api.test.ts` | **Planned — RED pending L7-3** |
-| **API-07-06** | API | FR-13, FR-14 / AC-CAT-02B | `loanPolicy` attached to pending items in `GET /api/v1/custodian/requests` | Each queued `request.item` includes `loanPolicy: { defaultDays, minDays, maxDays }` | `server/tests/sprint-1/checkout.api.test.ts` | **Planned — RED pending L7-3** |
-| **UI-07-01** | UI | FR-06 / AC-CAT-02B | `Catalog` detail modal renders equipment category loan policy | Detail dialog shows `3 days default (1–5 days max)` for `Measurement` asset | `client/tests/sprint-1/Catalog.test.tsx` | **Planned — RED pending L7-3** |
-| **UI-07-02** | UI | FR-14 / AC-CAT-02B | `CustodianDesk` checkout modal pre-fills `defaultDays` & updates preview live | Modal opens with `loanDurationDays = 3` (`Measurement`); changing to `5` updates Scheduled Due Date text & submits `loanDurationDays: 5` | `client/tests/sprint-1/CustodianDesk.test.tsx` | **Planned — RED pending L7-3** |
-| **UI-07-03** | UI | FR-14 / AC-CHK-03C | `CustodianDesk` checkout modal blocks invalid duration client-side | Entering `6` for `Measurement` (`maxDays: 5`) shows inline validation error & avoids invalid submission | `client/tests/sprint-1/CustodianDesk.test.tsx` | **Planned — RED pending L7-3** |
-| **E2E-07-01** | E2E | FR-14, BR-05 / AC-CHK-03B | Browser custodian bounded override journey | Custodian opens `Measurement` modal (3d default), adjusts `Loan Duration (Days)` to `5`, sees updated preview, confirms checkout, and DB persists `diffMs === 5 days` | `e2e/sprint-1/domain-journey.spec.ts` | **Planned — RED pending L7-3** |
+| **API-07-01** | API | BR-05 / AC-CHK-03A | Category default durations when `loanDurationDays` is omitted (`{ requestId }`) vs. explicit JSON `null` (`{ requestId, loanDurationDays: null }`) | Both omitted and explicit `null` apply category defaults (`Measurement` → `3d`, `FPGA` → `5d`, `Microcontrollers` → `7d`), returning matching `loanDurationDays` and persisting exact DB `dueDate - checkedOutAt === expectedDays * 86,400,000 ms` | `server/tests/sprint-1/checkout.api.test.ts` | **Pending (`RED` target in L7-3)** |
+| **API-07-02** | API | BR-05 / AC-CHK-03B | Custodian valid boundary overrides (`minDays = 1` and category `maxDays`) | `1d` and category `maxDays` (`5d` Measurement, `7d` FPGA, `14d` Microcontrollers) return HTTP `201` with matching `loanDurationDays` and exact persisted DB interval | `server/tests/sprint-1/checkout.api.test.ts` | **Pending (`RED` target in L7-3)** |
+| **API-07-03** | API | BR-05 / AC-CHK-03C | Phased invalid duration & conflict precedence (JSON-valid payloads; no JSON `NaN` literal) | **Phase 3** invalid payloads (`0`, `-1`, `2.5`, `"3"`, `true`) return `400 INVALID_LOAN_DURATION` pre-lookup (even when `requestId` is missing or already checked out); **Phase 4** missing `requestId` + positive int (`6`/`99`) returns `404 REQUEST_NOT_FOUND`; **Phase 5** already-checked-out `Measurement` request + `loanDurationDays: 6` returns `409 CONCURRENT_CHECKOUT_CONFLICT`; **Phase 6** `PENDING`/`RESERVED` request + `> maxDays` (`6` Measurement / `8` FPGA / `15` Microcontrollers) returns `400 INVALID_LOAN_DURATION` with zero DB mutation | `server/tests/sprint-1/checkout.api.test.ts` | **Pending (`RED` target in L7-3)** |
+| **API-07-05** | API | FR-06 / AC-CAT-02B | `loanPolicy` metadata on `GET /api/v1/items` & `/api/v1/items/:id` | Catalog items expose `{ defaultDays, minDays, maxDays }` matching category policy | `server/tests/sprint-1/catalog.api.test.ts` | **Pending (`RED` target in L7-3)** |
+| **API-07-06** | API | FR-13, FR-14 / AC-CAT-02B | `loanPolicy` attached to pending items in `GET /api/v1/custodian/requests` | Each queued `request.item` includes `loanPolicy: { defaultDays, minDays, maxDays }` | `server/tests/sprint-1/checkout.api.test.ts` | **Pending (`RED` target in L7-3)** |
+| **UI-07-01** | UI | FR-06 / AC-CAT-02B | `Catalog` detail modal renders equipment category loan policy | Detail dialog shows `3 days default (1–5 days max)` for `Measurement` asset | `client/tests/sprint-1/Catalog.test.tsx` | **Pending (`RED` target in L7-3)** |
+| **UI-07-02** | UI | FR-14 / AC-CAT-02B | `CustodianDesk` fixed-clock preview (`Asia/Bangkok`) & bounded override payload | Under fixed clock `2026-11-29T05:00:00.000Z` (`29 Nov 2026 12:00 ICT`), opening `Measurement` item shows `loanDurationDays = 3` and `02 Dec 2026`; changing to `5` updates displayed date to `04 Dec 2026` and submits `loanDurationDays: 5` | `client/tests/sprint-1/CustodianDesk.test.tsx` | **Pending (`RED` target in L7-3)** |
+| **UI-07-03** | UI | FR-14 / AC-CHK-03C | `CustodianDesk` checkout modal blocks invalid duration client-side | Entering `6` for `Measurement` (`maxDays: 5`) shows inline validation error & blocks submit | `client/tests/sprint-1/CustodianDesk.test.tsx` | **Pending (`RED` target in L7-3)** |
+| **E2E-07-01** | E2E | FR-14, BR-05 / AC-CHK-03B | Browser custodian bounded override journey | Custodian opens `Measurement` modal (3d default), adjusts `Loan Duration (Days)` to `5`, observes concrete date update, confirms checkout, and DB persists `diffMs === 5 days` | `e2e/sprint-1/domain-journey.spec.ts` | **Pending (`RED` target in L7-3)** |
+
+### 5.2 Revised Sprint 1 Baseline Expectations (Pending Update Alongside Implementation in `L7-3`)
+
+| Test ID | Target File | What Changes from Historic Sprint 1 Assertion | Status |
+|---|---|---|---|
+| **UI-01-01** | `client/tests/sprint-1/Login.test.tsx:27` | Updates static `"7-day standard loan period"` assertion to `"Category-based loan durations"`. | **Pending update in L7-3** |
+| **UI-01-04** | `client/tests/sprint-1/Catalog.test.tsx` | Extends detail-modal fixture with `loanPolicy` and asserts policy display alongside specs/serial. | **Pending update in L7-3** |
+| **UI-01-08** | `client/tests/sprint-1/CustodianDesk.test.tsx:60` | Expects `POST /api/v1/custodian/checkouts` payload for `CPE-OSC-001` (`Measurement`) to include pre-filled `loanDurationDays: 3`. | **Pending update in L7-3** |
+| **E2E-01-01** | `e2e/sprint-1/domain-journey.spec.ts:153,179` | Updates `CPE-E2E-001` (`Measurement`) checkout modal preview and persisted DB interval expectation from `7 days` to category default `3 days`. | **Pending update in L7-3** |
+
+### 5.3 Preserved Regression Checks (Expected `GREEN` Before & After `L7-3`)
+
+| Check ID | Scope / What It Verifies | Expected Behavior | Status |
+|---|---|---|---|
+| **API-01-21..26** | Existing backend checkout & fallback `'Testing'` category assertions (`server/tests/sprint-1/checkout.api.test.ts`) | `'Testing'` hits 7d fallback (`dueDate - checkedOutAt === 7d`), concurrency `409`, and custodian attribution remain green unmodified | **Regression Baseline (`GREEN` expected)** |
+| **REG-07-01** | Auth & Role Precedence (`AC-CHK-03D`) in `checkout.api.test.ts` | Unauthenticated returns `401 UNAUTHENTICATED`; `BORROWER` sending `{ requestId, loanDurationDays: 99 }` or `{ requestId, loanDurationDays: "bad" }` still returns `403 FORBIDDEN_ROLE` ahead of validation | **Regression Check (`GREEN` expected)** |
+| **REG-07-02** | Historical Active Loan Immutability (`AC-REG-01`) | Pre-existing `ACTIVE` loans (`seed_loan_checked_out` / live Cloud SQL loans) retain their exact original `dueDate` unchanged after new policy checkouts | **Regression Check (`GREEN` expected)** |
 

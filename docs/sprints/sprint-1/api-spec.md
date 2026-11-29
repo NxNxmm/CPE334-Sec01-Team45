@@ -2,8 +2,8 @@
 **EquipFlow Hardware Inventory & Borrowing Endpoints**
 
 **Document ID:** `API-SPEC-SPRINT-01`
-**Version:** `1.1.0` (Lab 7 Maintenance Revision `#57` / `#58`)
-**Status:** Approved (Baseline `v0.1.0-sprint1`; Maintained Sprint 1 Contract Proposed)
+**Version:** `1.1.1` (Lab 7 Maintenance Revision `#57` / `#58`)
+**Status:** Approved (Baseline `v0.1.0-sprint1` / `e661a209`; Accepted Release `0ecf793`; Maintained Sprint 1 Contract Proposed)
 **Target Release:** `v0.1.0-sprint1`
 
 ---
@@ -477,7 +477,14 @@ Retrieves all pending borrow requests across all borrowers, ordered chronologica
 ---
 
 ### 5.2 Execute Equipment Checkout
-Records the physical handover of equipment against a pending request. Executed inside an atomic transaction: validates request is `PENDING`, validates item is `RESERVED`, optionally validates custodian-supplied integer `loanDurationDays` within the asset category's `BR-05` policy (`Measurement`: default `3` / max `5`; `FPGA`: default `5` / max `7`; `Microcontrollers` & fallback: default `7` / max `14`; minimum `1` across all categories), conditionally transitions both records, sets request to `APPROVED`, creates an active `Loan` record, calculates `dueDate = checkedOutAt + loanDurationDays days`, and records `custodianId` from the authenticated session.
+Records the physical handover of equipment against a pending request. Executed via strict **7-phase precedence**:
+1. Authenticate caller (`401 UNAUTHENTICATED` / `TOKEN_REVOKED`).
+2. Enforce `CUSTODIAN` role (`403 FORBIDDEN_ROLE`, preceding payload validation).
+3. Validate request-body shape & duration lower bound prior to DB lookup (`requestId` required non-blank string; `checkoutNotes` optional string/null; non-null `loanDurationDays` must be a finite integer `>= 1` — invalid JSON values such as `0`, `-1`, `2.5`, `"3"`, `true` fail immediately with `400 INVALID_LOAN_DURATION` even if `requestId` does not exist or is already checked out).
+4. Load target request and item inside transaction (`404 REQUEST_NOT_FOUND` if absent, including when `loanDurationDays` is a valid positive integer such as `6` or `99`).
+5. Verify eligibility `request.status === PENDING` and `item.status === RESERVED` (`409 CONCURRENT_CHECKOUT_CONFLICT` if already checked out/non-pending, taking precedence over category max when `loanDurationDays` is a valid positive integer).
+6. Resolve `EquipmentItem.category` policy (`Measurement`: default `3` / max `5`; `FPGA`: default `5` / max `7`; `Microcontrollers` & fallback: default `7` / max `14`; min `1`) and reject `loanDurationDays > policy.maxDays` with `400 INVALID_LOAN_DURATION` and zero DB mutation.
+7. Execute atomic conditional updates (`RESERVED -> CHECKED_OUT`, `PENDING -> APPROVED`, race loser receives `409 CONCURRENT_CHECKOUT_CONFLICT`), compute server `checkedOutAt = new Date()`, apply `effectiveDays = loanDurationDays ?? policy.defaultDays` (both omitted and explicit JSON `null` use `policy.defaultDays`), persist `Loan` with `dueDate = checkedOutAt + effectiveDays * 86,400,000 ms` and `custodianId`, and return `201 Created` including `loanDurationDays: effectiveDays`.
 
 * **Method:** `POST`
 * **Path:** `/api/v1/custodian/checkouts`
@@ -492,7 +499,7 @@ Records the physical handover of equipment against a pending request. Executed i
   "checkoutNotes": "Verified student ID card. Extended Measurement loan for senior lab test."
 }
 ```
-* `loanDurationDays` is optional (`undefined` or `null` applies category `defaultDays`). If supplied, must be an integer within `[1, categoryMaxDays]`.
+* `loanDurationDays` is optional (`undefined` or explicit JSON `null` applies category `defaultDays`). If supplied and non-null, must be an integer within `[1, categoryMaxDays]`.
 
 #### Success Response: `201 Created`
 ```json
@@ -522,7 +529,7 @@ Records the physical handover of equipment against a pending request. Executed i
 ```
 
 #### Error Responses
-* `400 Bad Request` (Invalid or out-of-range `loanDurationDays` under `BR-05`):
+* `400 Bad Request` (Phase 3 non-integer/type/`< 1` duration OR Phase 6 exceeding category `maxDays` on a `PENDING`/`RESERVED` request under `BR-05`):
   ```json
   {
     "success": false,
@@ -533,7 +540,18 @@ Records the physical handover of equipment against a pending request. Executed i
     "meta": { "timestamp": "2026-11-12T18:40:00.000Z" }
   }
   ```
-* `409 Conflict` (Concurrent checkout attempt or item state changed):
+* `404 Not Found` (Phase 4 unknown `requestId` when payload passes Phase 3):
+  ```json
+  {
+    "success": false,
+    "error": {
+      "code": "REQUEST_NOT_FOUND",
+      "message": "Borrow request req_missing was not found."
+    },
+    "meta": { "timestamp": "2026-11-12T18:40:00.000Z" }
+  }
+  ```
+* `409 Conflict` (Phase 5 already checked out / non-pending request OR Phase 7 concurrent checkout race):
   ```json
   {
     "success": false,
@@ -544,7 +562,7 @@ Records the physical handover of equipment against a pending request. Executed i
     "meta": { "timestamp": "2026-11-12T18:40:00.000Z" }
   }
   ```
-* `403 Forbidden` (Borrower attempting checkout):
+* `403 Forbidden` (Phase 2 Borrower attempting checkout):
   ```json
   {
     "success": false,
