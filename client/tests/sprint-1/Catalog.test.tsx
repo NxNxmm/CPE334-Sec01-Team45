@@ -121,6 +121,42 @@ describe('Sprint 1 - Equipment Catalog UI', () => {
     expect(within(dialog).getByText(/7 days default \(1–14 days max\)/i)).toBeInTheDocument();
   });
 
+  it('UI-07-01B: falls back safely to 1-14 day policy when API omits loanPolicy for prototype-named categories', async () => {
+    const unlistedProtoItem = {
+      id: 'item-proto',
+      assetTag: 'CPE-MISC-001',
+      name: 'Prototype Fixture Sensor',
+      category: 'toString',
+      modelNumber: 'SENS-1',
+      condition: 'GOOD',
+      status: 'AVAILABLE' as const,
+    };
+    global.fetch = vi.fn().mockImplementation(async (url: string) => {
+      if (url === '/api/v1/items') {
+        return { ok: true, json: async () => ({ data: [unlistedProtoItem] }) };
+      }
+      if (url === `/api/v1/items/${unlistedProtoItem.id}`) {
+        return {
+          ok: true,
+          json: async () => ({
+            data: { ...unlistedProtoItem, serialNumber: 'SENS-001', description: 'Custom sensor.' },
+          }),
+        };
+      }
+      if (url === '/api/v1/requests/my') {
+        return { ok: true, json: async () => ({ data: { activeQuota: { current: 0, maximum: 3 } } }) };
+      }
+      return { ok: false, json: async () => ({}) };
+    }) as typeof fetch;
+
+    render(<Catalog token="valid-token" />);
+    fireEvent.click(await screen.findByRole('button', { name: /view details/i }));
+
+    const dialog = await screen.findByRole('dialog', { name: /prototype fixture sensor/i });
+    expect(within(dialog).getByText('Loan policy')).toBeInTheDocument();
+    expect(within(dialog).getByText(/7 days default \(1–14 days max\)/i)).toBeInTheDocument();
+  });
+
   it('UI-01-05: disables request button when item is unavailable', async () => {
     global.fetch = vi.fn().mockImplementation(async (url: string) => {
       if (url === '/api/v1/items') {

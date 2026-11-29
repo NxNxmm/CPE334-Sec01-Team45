@@ -4,11 +4,11 @@ export interface LoanPolicy {
   maxDays: number;
 }
 
-const CATEGORY_POLICIES: Record<string, LoanPolicy> = {
-  Measurement: { defaultDays: 3, minDays: 1, maxDays: 5 },
-  FPGA: { defaultDays: 5, minDays: 1, maxDays: 7 },
-  Microcontrollers: { defaultDays: 7, minDays: 1, maxDays: 14 },
-};
+const CATEGORY_POLICIES = new Map<string, LoanPolicy>([
+  ['Measurement', { defaultDays: 3, minDays: 1, maxDays: 5 }],
+  ['FPGA', { defaultDays: 5, minDays: 1, maxDays: 7 }],
+  ['Microcontrollers', { defaultDays: 7, minDays: 1, maxDays: 14 }],
+]);
 
 const FALLBACK_POLICY: LoanPolicy = { defaultDays: 7, minDays: 1, maxDays: 14 };
 
@@ -16,7 +16,8 @@ const FALLBACK_POLICY: LoanPolicy = { defaultDays: 7, minDays: 1, maxDays: 14 };
  * Fallback lookup when a client fixture omits API-supplied `loanPolicy`.
  */
 export function getFallbackLoanPolicy(category: string): LoanPolicy {
-  return CATEGORY_POLICIES[category.trim()] ?? FALLBACK_POLICY;
+  const policy = CATEGORY_POLICIES.get(category.trim()) ?? FALLBACK_POLICY;
+  return { ...policy };
 }
 
 export function formatLoanPolicySummary(policy: LoanPolicy): string {

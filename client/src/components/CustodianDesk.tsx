@@ -74,6 +74,19 @@ export function CustodianDesk({ token }: CustodianDeskProps) {
     ? (selectedRequest.item.loanPolicy ?? getFallbackLoanPolicy(selectedRequest.item.category))
     : { defaultDays: 7, minDays: 1, maxDays: 14 };
 
+  const trimmedDuration = loanDurationInput.trim();
+  const parsedDuration = trimmedDuration === '' ? Number.NaN : Number(trimmedDuration);
+  const isDurationValid =
+    Number.isInteger(parsedDuration) &&
+    parsedDuration >= activePolicy.minDays &&
+    parsedDuration <= activePolicy.maxDays;
+  const scheduledDueDate = isDurationValid
+    ? new Date(Date.now() + parsedDuration * 24 * 60 * 60 * 1000)
+    : null;
+  const durationValidationMessage = selectedRequest
+    ? `Loan duration for ${selectedRequest.item.category} equipment must be a whole number between ${activePolicy.minDays} and ${activePolicy.maxDays} days.`
+    : '';
+
   const openCheckout = (entry: DeskRequest) => {
     const policy = entry.item.loanPolicy ?? getFallbackLoanPolicy(entry.item.category);
     setSelectedRequest(entry);
@@ -86,12 +99,8 @@ export function CustodianDesk({ token }: CustodianDeskProps) {
     event.preventDefault();
     if (!selectedRequest || isSubmitting) return;
 
-    const trimmedDuration = loanDurationInput.trim();
-    const parsedDuration = Number(trimmedDuration);
-    if (!trimmedDuration || !Number.isInteger(parsedDuration) || parsedDuration < activePolicy.minDays || parsedDuration > activePolicy.maxDays) {
-      setSubmitError(
-        `Loan duration for ${selectedRequest.item.category} equipment must be a whole number between ${activePolicy.minDays} and ${activePolicy.maxDays} days.`
-      );
+    if (!isDurationValid) {
+      setSubmitError(durationValidationMessage);
       return;
     }
 
@@ -117,11 +126,6 @@ export function CustodianDesk({ token }: CustodianDeskProps) {
       setIsSubmitting(false);
     }
   };
-
-  const parsedPreviewDays = Number(loanDurationInput.trim());
-  const previewDays =
-    Number.isInteger(parsedPreviewDays) && parsedPreviewDays >= 1 ? parsedPreviewDays : activePolicy.defaultDays;
-  const scheduledDueDate = new Date(Date.now() + previewDays * 24 * 60 * 60 * 1000);
 
   return (
     <section aria-labelledby="custodian-desk-title">
@@ -213,7 +217,8 @@ export function CustodianDesk({ token }: CustodianDeskProps) {
                   <input
                     id="loan-duration-days"
                     type="number"
-                    className="form-control"
+                    className={`form-control${isDurationValid ? '' : ' is-invalid'}`}
+                    aria-invalid={!isDurationValid}
                     min={activePolicy.minDays}
                     max={activePolicy.maxDays}
                     step={1}
@@ -228,14 +233,20 @@ export function CustodianDesk({ token }: CustodianDeskProps) {
                     Category policy ({selectedRequest.item.category}): {activePolicy.defaultDays} days default, allowed {activePolicy.minDays}–{activePolicy.maxDays} days.
                   </div>
                 </div>
-                <div className="checkout-due-callout mb-3">
-                  <div>
-                    📅 Estimated Due Date: <strong><time dateTime={scheduledDueDate.toISOString()}>{formatDueDateBangkok(scheduledDueDate)}</time></strong> ({previewDays} {previewDays === 1 ? 'day' : 'days'} from checkout · Asia/Bangkok)
+                {scheduledDueDate ? (
+                  <div className="checkout-due-callout mb-3">
+                    <div>
+                      📅 Estimated Due Date: <strong><time dateTime={scheduledDueDate.toISOString()}>{formatDueDateBangkok(scheduledDueDate)}</time></strong> ({parsedDuration} {parsedDuration === 1 ? 'day' : 'days'} from checkout · Asia/Bangkok)
+                    </div>
+                    <div className="small mt-1">
+                      Authority: the persisted due date uses the server&apos;s actual checkout timestamp upon confirmation.
+                    </div>
                   </div>
-                  <div className="small mt-1">
-                    Authority: the persisted due date uses the server&apos;s actual checkout timestamp upon confirmation.
+                ) : (
+                  <div className="catalog-alert mb-3" role="status">
+                    ⚠️ Enter a whole number between {activePolicy.minDays} and {activePolicy.maxDays} days to preview the estimated due date.
                   </div>
-                </div>
+                )}
                 <label htmlFor="checkout-notes" className="form-label fw-semibold">Checkout Staff Notes <span className="fw-normal">(optional)</span></label>
                 <textarea id="checkout-notes" className="form-control" rows={3} maxLength={500} value={checkoutNotes} onChange={(event) => setCheckoutNotes(event.target.value)} placeholder="e.g. Verified student ID card; handed over with power cord." disabled={isSubmitting} />
                 {submitError && <p className="catalog-alert mt-3 mb-0" role="alert">{submitError}</p>}

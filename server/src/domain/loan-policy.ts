@@ -6,11 +6,11 @@ export interface LoanPolicy {
 
 export const DAY_MS = 24 * 60 * 60 * 1000;
 
-const CATEGORY_LOAN_POLICIES: Record<string, LoanPolicy> = {
-  Measurement: { defaultDays: 3, minDays: 1, maxDays: 5 },
-  FPGA: { defaultDays: 5, minDays: 1, maxDays: 7 },
-  Microcontrollers: { defaultDays: 7, minDays: 1, maxDays: 14 },
-};
+const CATEGORY_LOAN_POLICIES = new Map<string, LoanPolicy>([
+  ['Measurement', { defaultDays: 3, minDays: 1, maxDays: 5 }],
+  ['FPGA', { defaultDays: 5, minDays: 1, maxDays: 7 }],
+  ['Microcontrollers', { defaultDays: 7, minDays: 1, maxDays: 14 }],
+]);
 
 const FALLBACK_LOAN_POLICY: LoanPolicy = { defaultDays: 7, minDays: 1, maxDays: 14 };
 
@@ -18,7 +18,7 @@ const FALLBACK_LOAN_POLICY: LoanPolicy = { defaultDays: 7, minDays: 1, maxDays: 
  * Resolves the deterministic borrowing policy for an equipment category (`BR-05` v2).
  */
 export function getLoanPolicyForCategory(category: string): LoanPolicy {
-  const policy = CATEGORY_LOAN_POLICIES[category.trim()] ?? FALLBACK_LOAN_POLICY;
+  const policy = CATEGORY_LOAN_POLICIES.get(category.trim()) ?? FALLBACK_LOAN_POLICY;
   return { ...policy };
 }
 

@@ -381,5 +381,35 @@ describe('Sprint 1 - Custodian Checkout (Feature F-04)', () => {
       const after = await prisma.loan.findUnique({ where: { id: 'seed_loan_checked_out' } });
       expect(after?.dueDate.toISOString()).toBe(beforeDueIso);
     });
+
+    it('REG-07-03: enforces 1-14 day fallback (default 7) for unlisted and Object.prototype category names', async () => {
+      for (const unlistedCategory of ['Robotics', 'constructor', 'toString']) {
+        const defCase = await createPendingRequest(`FALLBACK-DEF-${unlistedCategory}`, unlistedCategory);
+        const defRes = await request(app)
+          .post('/api/v1/custodian/checkouts')
+          .set('Authorization', `Bearer ${custodianToken}`)
+          .send({ requestId: defCase.borrowRequest.id });
+        expect(defRes.status).toBe(201);
+        if (defRes.body?.data?.id) loanIds.push(defRes.body.data.id);
+        expect(defRes.body.data.loanDurationDays).toBe(7);
+
+        const maxCase = await createPendingRequest(`FALLBACK-MAX-${unlistedCategory}`, unlistedCategory);
+        const maxRes = await request(app)
+          .post('/api/v1/custodian/checkouts')
+          .set('Authorization', `Bearer ${custodianToken}`)
+          .send({ requestId: maxCase.borrowRequest.id, loanDurationDays: 14 });
+        expect(maxRes.status).toBe(201);
+        if (maxRes.body?.data?.id) loanIds.push(maxRes.body.data.id);
+        expect(maxRes.body.data.loanDurationDays).toBe(14);
+
+        const overCase = await createPendingRequest(`FALLBACK-OVR-${unlistedCategory}`, unlistedCategory);
+        const overRes = await request(app)
+          .post('/api/v1/custodian/checkouts')
+          .set('Authorization', `Bearer ${custodianToken}`)
+          .send({ requestId: overCase.borrowRequest.id, loanDurationDays: 15 });
+        expect(overRes.status).toBe(400);
+        expect(overRes.body.error.code).toBe('INVALID_LOAN_DURATION');
+      }
+    });
   });
 });

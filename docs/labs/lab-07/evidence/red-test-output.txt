@@ -1,7 +1,10 @@
-﻿Lab 7 Part B — Verbatim RED Execution Log
+Lab 7 Part B — Verbatim RED Execution Log
 Pre-Change Staging SHA: 954b1eb016711fc80f8bfe54b15c134f3079c0d0
 Commit 1 (RED Tests) SHA: ba7e97361ac751fefcf120fab6900d4895e1a9fa
 Branch: feat/lab7-br05-category-loan-policy
+RED Failure Breakdown (genuine contract assertions vs selector lookup stop):
+  - Backend (5 failed | 42 passed): API-07-01, API-07-02, API-07-03, API-07-05, API-07-06 failed on BR-05 v2 domain/contract assertions.
+  - Client (6 failed | 18 passed): 5 genuine contract RED assertions (UI-01-01 Login policy copy, UI-01-04 Catalog missing-policy assertion, UI-01-08, UI-07-02, UI-07-03) + 1 selector-lookup stop (UI-07-01 stopped at pre-existing `View Details<span> for ...` accessible-name whitespace lookup before reaching its policy assertion; fixed in Catalog.tsx during L7-3 GREEN implementation).
 
 === BACKEND TEST RUN (RED ON PRE-CHANGE CODE) ===
 

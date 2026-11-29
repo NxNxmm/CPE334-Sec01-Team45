@@ -106,18 +106,33 @@ describe('Sprint 1 - Custodian Desk UI', () => {
     }
   });
 
-  it('UI-07-03: validates bounded loan duration client-side and blocks out-of-range submit', async () => {
+  it('UI-07-03: validates bounded loan duration in preview and submit without rendering overflow dates', async () => {
     const fetchMock = vi.fn().mockResolvedValueOnce(okResponse(deskData));
     global.fetch = fetchMock as typeof fetch;
     render(<CustodianDesk token="custodian-token" />);
 
     fireEvent.click(await screen.findByRole('button', { name: /approve & checkout/i }));
     const durationInput = screen.getByLabelText(/loan duration \(days\)/i);
-    fireEvent.change(durationInput, { target: { value: '6' } });
-    fireEvent.submit(durationInput.closest('form')!);
 
+    // Out-of-range duration shows preview validation state and hides due date
+    fireEvent.change(durationInput, { target: { value: '6' } });
+    expect(durationInput).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.queryByText(/estimated due date:/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/between 1 and 5 days to preview/i)).toBeInTheDocument();
+
+    // Extreme integer overflow does not produce Invalid Date / throw during render
+    fireEvent.change(durationInput, { target: { value: '99999999999999' } });
+    expect(screen.queryByText(/estimated due date:/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/between 1 and 5 days to preview/i)).toBeInTheDocument();
+
+    fireEvent.submit(durationInput.closest('form')!);
     expect(await screen.findByRole('alert')).toHaveTextContent(/between 1 and 5 days/i);
     expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    // Dialog remains usable when custodian restores a valid value
+    fireEvent.change(durationInput, { target: { value: '4' } });
+    expect(durationInput).toHaveAttribute('aria-invalid', 'false');
+    expect(screen.getByText(/estimated due date:/i)).toBeInTheDocument();
   });
 
   it('shows role errors returned by the custodian endpoint', async () => {
