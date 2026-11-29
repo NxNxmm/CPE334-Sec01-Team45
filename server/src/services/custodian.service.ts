@@ -9,6 +9,7 @@ import {
 import {
   commitBoundaryExpiry,
   computeOverdueMeta,
+  countBorrowerActiveQuota,
   EXPIRY_MS,
   getPolicyEffectiveAt,
   isProtectedHistoricalLoan,
@@ -104,25 +105,31 @@ export class CustodianService {
         if (!pendingRequest) {
           throw { status: 404, code: 'REQUEST_NOT_FOUND', message: `Borrow request ${requestId} was not found.` };
         }
+        // Serialize request->loan conversion on the borrower's User row alongside admission paths
+        await lockBorrowerInTransaction(tx, pendingRequest.borrowerId);
+        const lockedRequest = await tx.borrowRequest.findUnique({
+          where: { id: pendingRequest.id },
+          include: { item: true },
+        });
         // Phase 5: verify request/item remain eligible (and check 48h expiry boundary) prior to category max check.
-        if (pendingRequest.status !== RequestStatus.PENDING || pendingRequest.item.status !== ItemStatus.RESERVED) {
+        if (!lockedRequest || lockedRequest.status !== RequestStatus.PENDING || lockedRequest.item.status !== ItemStatus.RESERVED) {
           throw conflict();
         }
-        if (isRequestExpiredAt(pendingRequest.createdAt, now)) {
-          const committedExpiry = await commitBoundaryExpiry(tx, pendingRequest);
+        if (isRequestExpiredAt(lockedRequest.createdAt, now)) {
+          const committedExpiry = await commitBoundaryExpiry(tx, lockedRequest);
           if (!committedExpiry) throw conflict();
           return { kind: 'EXPIRED_BOUNDARY' as const };
         }
         // Phase 6: enforce category-specific maxDays before any write mutations.
-        const { days: effectiveDays } = resolveLoanDurationDays(pendingRequest.item.category, requestedDays);
+        const { days: effectiveDays } = resolveLoanDurationDays(lockedRequest.item.category, requestedDays);
 
-        // Phase 7: conditional updates ensure only one transaction claims the reserved item/request.
+        // Phase 7: canonical lock order (EquipmentItem -> BorrowRequest) matches expiry/cancel/reject.
         const itemUpdate = await tx.equipmentItem.updateMany({
-          where: { id: pendingRequest.itemId, status: ItemStatus.RESERVED },
+          where: { id: lockedRequest.itemId, status: ItemStatus.RESERVED },
           data: { status: ItemStatus.CHECKED_OUT },
         });
         const requestUpdate = await tx.borrowRequest.updateMany({
-          where: { id: pendingRequest.id, status: RequestStatus.PENDING },
+          where: { id: lockedRequest.id, status: RequestStatus.PENDING },
           data: { status: RequestStatus.APPROVED },
         });
         if (itemUpdate.count !== 1 || requestUpdate.count !== 1) throw conflict();
@@ -132,9 +139,9 @@ export class CustodianService {
         const notes = typeof checkoutNotes === 'string' ? checkoutNotes.trim().slice(0, 500) || null : null;
         const loan = await tx.loan.create({
           data: {
-            requestId: pendingRequest.id,
-            itemId: pendingRequest.itemId,
-            borrowerId: pendingRequest.borrowerId,
+            requestId: lockedRequest.id,
+            itemId: lockedRequest.itemId,
+            borrowerId: lockedRequest.borrowerId,
             custodianId,
             status: LoanStatus.ACTIVE,
             checkedOutAt,
@@ -148,14 +155,14 @@ export class CustodianService {
 
         await writeAuditLog(tx, {
           entityType: 'Loan',
-          entityId: pendingRequest.itemId,
+          entityId: lockedRequest.itemId,
           action: 'CHECKOUT_RECORDED',
           performedById: custodianId,
           details: {
-            requestId: pendingRequest.id,
+            requestId: lockedRequest.id,
             loanId: loan.id,
-            itemId: pendingRequest.itemId,
-            borrowerId: pendingRequest.borrowerId,
+            itemId: lockedRequest.itemId,
+            borrowerId: lockedRequest.borrowerId,
             loanDurationDays: effectiveDays,
             fromStatus: 'RESERVED',
             toStatus: 'CHECKED_OUT',
@@ -215,16 +222,11 @@ export class CustodianService {
           throw { status: 400, code: 'INVALID_BORROWER', message: 'Selected user is not an active borrower.' };
         }
 
-        // Shared cross-instance PostgreSQL lock with POST /api/v1/requests
+        // Shared cross-instance PostgreSQL lock with POST /api/v1/requests and single-statement quota count
         await lockBorrowerInTransaction(tx, trimmedBorrowerId);
 
-        const [pendingCount, openLoanCount] = await Promise.all([
-          tx.borrowRequest.count({ where: { borrowerId: trimmedBorrowerId, status: RequestStatus.PENDING } }),
-          tx.loan.count({
-            where: { borrowerId: trimmedBorrowerId, status: { in: [LoanStatus.ACTIVE, LoanStatus.OVERDUE] } },
-          }),
-        ]);
-        if (pendingCount + openLoanCount >= 3) {
+        const activeQuota = await countBorrowerActiveQuota(tx, trimmedBorrowerId);
+        if (activeQuota >= 3) {
           throw {
             status: 400,
             code: 'EXCEEDS_ACTIVE_QUOTA',
@@ -346,16 +348,17 @@ export class CustodianService {
         return { kind: 'EXPIRED_BOUNDARY' as const };
       }
 
-      const reqUpd = await tx.borrowRequest.updateMany({
-        where: { id: reqRecord.id, status: RequestStatus.PENDING },
-        data: { status: RequestStatus.REJECTED, rejectionReason: sanitizedReason },
-      });
+      // Canonical lock order: EquipmentItem -> BorrowRequest
       const itemUpd = await tx.equipmentItem.updateMany({
         where: { id: reqRecord.itemId, status: ItemStatus.RESERVED },
         data: { status: ItemStatus.AVAILABLE },
       });
+      const reqUpd = await tx.borrowRequest.updateMany({
+        where: { id: reqRecord.id, status: RequestStatus.PENDING },
+        data: { status: RequestStatus.REJECTED, rejectionReason: sanitizedReason },
+      });
 
-      if (reqUpd.count !== 1 || itemUpd.count !== 1) {
+      if (itemUpd.count !== 1 || reqUpd.count !== 1) {
         throw { status: 409, code: 'REQUEST_NOT_PENDING', message: 'Request state changed concurrently.' };
       }
 
@@ -561,20 +564,17 @@ export class CustodianService {
     const notes = typeof notesInput === 'string' ? notesInput.trim().slice(0, 500) || null : null;
 
     return prisma.$transaction(async (tx) => {
-      const existing = await tx.equipmentItem.findUnique({ where: { id: trimmedId } });
-      if (!existing) {
+      // Lock the EquipmentItem row before reading its prior status so overlapping updates
+      // capture and audit the true sequential state transitions.
+      const locked = await tx.$queryRaw<Array<{ id: string; status: string }>>`
+        SELECT id, status::text AS status FROM "EquipmentItem" WHERE id = ${trimmedId} FOR UPDATE
+      `;
+      if (locked.length === 0) {
         throw { status: 404, code: 'ITEM_NOT_FOUND', message: `Equipment item ${trimmedId} was not found.` };
       }
 
-      const updated = await tx.equipmentItem.updateMany({
-        where: {
-          id: existing.id,
-          status: { in: [ItemStatus.AVAILABLE, ItemStatus.MAINTENANCE, ItemStatus.RETIRED] },
-        },
-        data: { status: targetStatus },
-      });
-
-      if (updated.count !== 1) {
+      const previousStatus = locked[0].status as ItemStatus;
+      if (!ALLOWED_ADMIN_STATUSES.has(previousStatus)) {
         throw {
           status: 409,
           code: 'ITEM_STATUS_CONFLICT',
@@ -582,21 +582,25 @@ export class CustodianService {
         };
       }
 
+      const saved = await tx.equipmentItem.update({
+        where: { id: trimmedId },
+        data: { status: targetStatus },
+      });
+
       await writeAuditLog(tx, {
         entityType: 'EquipmentItem',
-        entityId: existing.id,
+        entityId: saved.id,
         action: 'ITEM_STATUS_UPDATED',
         performedById: custodianId,
         details: {
-          itemId: existing.id,
-          fromStatus: existing.status,
+          itemId: saved.id,
+          fromStatus: previousStatus,
           toStatus: targetStatus,
           notes,
           actorMode: 'CUSTODIAN_ACTION',
         },
       });
 
-      const saved = await tx.equipmentItem.findUniqueOrThrow({ where: { id: existing.id } });
       return {
         ...saved,
         loanPolicy: getLoanPolicyForCategory(saved.category),
@@ -680,16 +684,20 @@ export class CustodianService {
 
       try {
         await prisma.$transaction(async (tx) => {
-          const reqUpd = await tx.borrowRequest.updateMany({
-            where: { id: row.id, status: RequestStatus.PENDING },
-            data: { status: RequestStatus.EXPIRED },
-          });
+          // Canonical lock order matching checkout/cancel/reject: EquipmentItem -> BorrowRequest
           const itemUpd = await tx.equipmentItem.updateMany({
             where: { id: row.itemId, status: ItemStatus.RESERVED },
             data: { status: ItemStatus.AVAILABLE },
           });
+          if (itemUpd.count !== 1) {
+            throw new RollbackSentinel();
+          }
 
-          if (reqUpd.count !== 1 || itemUpd.count !== 1) {
+          const reqUpd = await tx.borrowRequest.updateMany({
+            where: { id: row.id, status: RequestStatus.PENDING },
+            data: { status: RequestStatus.EXPIRED },
+          });
+          if (reqUpd.count !== 1) {
             throw new RollbackSentinel();
           }
 
@@ -711,8 +719,8 @@ export class CustodianService {
         }, { maxWait: 5000, timeout: 10000 });
 
         expiredRequestIds.push(row.id);
-      } catch (error) {
-        if (error instanceof RollbackSentinel) {
+      } catch (error: any) {
+        if (error instanceof RollbackSentinel || error?.code === 'P2034' || error?.code === '40P01') {
           continue;
         }
         throw error;

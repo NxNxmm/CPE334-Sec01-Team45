@@ -239,6 +239,41 @@ describe('Sprint 2 & Sprint 3 Phase 1 Contracts (Features F-02..F-08)', () => {
       where: { entityId: item.id, action: 'ITEM_STATUS_UPDATED' },
     });
     expect(audits.length).toBe(2);
+
+    // Concurrent overlapping status edits serialize under FOR UPDATE and record exact chained transitions
+    const concurrentItem = await createItem('STAT-RACE', 'Measurement', ItemStatus.AVAILABLE);
+    const [race1, race2] = await Promise.all([
+      request(app)
+        .patch(`/api/v1/custodian/items/${concurrentItem.id}/status`)
+        .set('Authorization', `Bearer ${custodianToken}`)
+        .send({ status: 'MAINTENANCE', notes: 'Concurrent A' }),
+      request(app)
+        .patch(`/api/v1/custodian/items/${concurrentItem.id}/status`)
+        .set('Authorization', `Bearer ${custodianToken}`)
+        .send({ status: 'RETIRED', notes: 'Concurrent B' }),
+    ]);
+    expect([race1.status, race2.status]).toEqual([200, 200]);
+
+    const finalConcurrentItem = await prisma.equipmentItem.findUniqueOrThrow({ where: { id: concurrentItem.id } });
+    const raceAudits = await prisma.auditLog.findMany({
+      where: { entityId: concurrentItem.id, action: 'ITEM_STATUS_UPDATED' },
+      orderBy: [{ timestamp: 'asc' }, { id: 'asc' }],
+    });
+    expect(raceAudits).toHaveLength(2);
+    const parsedTransitions = raceAudits.map((row) => JSON.parse(row.details || '{}'));
+    const validChains = [
+      [{ fromStatus: 'AVAILABLE', toStatus: 'MAINTENANCE' }, { fromStatus: 'MAINTENANCE', toStatus: 'RETIRED' }],
+      [{ fromStatus: 'AVAILABLE', toStatus: 'RETIRED' }, { fromStatus: 'RETIRED', toStatus: 'MAINTENANCE' }],
+    ];
+    const matchedChain = validChains.find(
+      (chain) =>
+        parsedTransitions[0].fromStatus === chain[0].fromStatus &&
+        parsedTransitions[0].toStatus === chain[0].toStatus &&
+        parsedTransitions[1].fromStatus === chain[1].fromStatus &&
+        parsedTransitions[1].toStatus === chain[1].toStatus
+    );
+    expect(matchedChain).toBeDefined();
+    expect(parsedTransitions[1].toStatus).toBe(finalConcurrentItem.status);
   });
 
   it('API-S2-04: rejects status edits on RESERVED/CHECKED_OUT items or invalid status enums', async () => {
@@ -496,6 +531,38 @@ describe('Sprint 2 & Sprint 3 Phase 1 Contracts (Features F-02..F-08)', () => {
     expect(pendingCount + openLoanCount).toBe(3);
   });
 
+  it('API-S2-10C: normal checkout conversion overlapping new admission counts quota consistently from one snapshot', async () => {
+    const hash = await bcrypt.hash('Password123!', 10);
+    const convTag = `${Date.now()}-${Math.random().toString(16).slice(2, 6)}`;
+    const convEmail = `s2-conv-${convTag}@cpe.kmutt.ac.th`;
+    const convBorrower = await prisma.user.create({
+      data: { email: convEmail, passwordHash: hash, fullName: 'Conv Snapshot Borrower', studentOrStaffId: `STU-CNV-${convTag}`, role: Role.BORROWER },
+    });
+    userIds.push(convBorrower.id);
+    const convLogin = await request(app).post('/api/v1/auth/login').send({ email: convEmail, password: 'Password123!' });
+    const convToken = convLogin.body.data.token as string;
+
+    const { request: convPending1 } = await createPendingReq(convBorrower.id, 'CNV-1');
+    await createPendingReq(convBorrower.id, 'CNV-2');
+    const convItem3 = await createItem('CNV-3');
+
+    const [chkRes, admRes] = await Promise.all([
+      request(app)
+        .post('/api/v1/custodian/checkouts')
+        .set('Authorization', `Bearer ${custodianToken}`)
+        .send({ requestId: convPending1.id }),
+      request(app)
+        .post('/api/v1/requests')
+        .set('Authorization', `Bearer ${convToken}`)
+        .send({ itemId: convItem3.id }),
+    ]);
+
+    expect(chkRes.status).toBe(201);
+    expect(admRes.status).toBe(201);
+    loanIds.push(chkRes.body.data.id);
+    requestIds.push(admRes.body.data.id);
+  });
+
   it('API-S2-11..13: processes GOOD and DAMAGED returns and enforces BR-07 duplicate return rejection', async () => {
     const goodItem = await createItem('RET-GOOD', 'Measurement', ItemStatus.CHECKED_OUT);
     const goodLoan = await prisma.loan.create({
@@ -703,6 +770,40 @@ describe('Sprint 2 & Sprint 3 Phase 1 Contracts (Features F-02..F-08)', () => {
       expect((await prisma.borrowRequest.findUnique({ where: { id: under48.request.id } }))?.status).toBe(RequestStatus.PENDING);
       expect((await prisma.borrowRequest.findUnique({ where: { id: protectedOld.request.id } }))?.status).toBe(RequestStatus.PENDING);
       expect((await prisma.equipmentItem.findUnique({ where: { id: over48.item.id } }))?.status).toBe(ItemStatus.AVAILABLE);
+
+      // Partial-update rollback fixture: 48h+ PENDING request pointing to a CHECKED_OUT item must roll back cleanly
+      const mismatchItem = await createItem('EXP-MISMATCH', 'Measurement', ItemStatus.CHECKED_OUT);
+      const mismatchReq = await prisma.borrowRequest.create({
+        data: { borrowerId: fakeBUser.id, itemId: mismatchItem.id, status: RequestStatus.PENDING, createdAt: exactCutoff },
+      });
+      requestIds.push(mismatchReq.id);
+
+      // Concurrent race between sweep and cancel + checkout on separate 48h+ requests
+      const raceCancel = await createPendingReq(fakeBUser.id, 'EXP-RACE-CAN', exactCutoff);
+      const raceCheckout = await createPendingReq(fakeBUser.id, 'EXP-RACE-CHK', exactCutoff);
+
+      const [concSweep, concCancel, concChk] = await Promise.all([
+        request(app).post('/api/v1/custodian/requests/expire-stale').set('Authorization', `Bearer ${fcCustToken}`).send({}),
+        request(app).post(`/api/v1/requests/${raceCancel.request.id}/cancel`).set('Authorization', `Bearer ${fcBorrowerToken}`),
+        request(app).post('/api/v1/custodian/checkouts').set('Authorization', `Bearer ${fcCustToken}`).send({ requestId: raceCheckout.request.id }),
+      ]);
+
+      expect(concSweep.status).toBe(200);
+      expect(concCancel.status).toBe(409);
+      expect(concChk.status).toBe(409);
+
+      // Losing/winning race leaves both pairs atomically consistent with strictly 1 REQUEST_EXPIRED audit each
+      expect((await prisma.borrowRequest.findUnique({ where: { id: raceCancel.request.id } }))?.status).toBe(RequestStatus.EXPIRED);
+      expect((await prisma.equipmentItem.findUnique({ where: { id: raceCancel.item.id } }))?.status).toBe(ItemStatus.AVAILABLE);
+      expect((await prisma.borrowRequest.findUnique({ where: { id: raceCheckout.request.id } }))?.status).toBe(RequestStatus.EXPIRED);
+      expect((await prisma.equipmentItem.findUnique({ where: { id: raceCheckout.item.id } }))?.status).toBe(ItemStatus.AVAILABLE);
+      expect(await prisma.auditLog.count({ where: { entityId: raceCancel.item.id, action: 'REQUEST_EXPIRED' } })).toBe(1);
+      expect(await prisma.auditLog.count({ where: { entityId: raceCheckout.item.id, action: 'REQUEST_EXPIRED' } })).toBe(1);
+
+      // Verify mismatch rollback left request PENDING, item CHECKED_OUT, and wrote 0 audit rows
+      expect((await prisma.borrowRequest.findUnique({ where: { id: mismatchReq.id } }))?.status).toBe(RequestStatus.PENDING);
+      expect((await prisma.equipmentItem.findUnique({ where: { id: mismatchItem.id } }))?.status).toBe(ItemStatus.CHECKED_OUT);
+      expect(await prisma.auditLog.count({ where: { entityId: mismatchItem.id, action: 'REQUEST_EXPIRED' } })).toBe(0);
 
       // Repeat sweep writes 0 duplicate REQUEST_EXPIRED audit rows
       const repeatSweep = await request(app)

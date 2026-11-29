@@ -3,6 +3,7 @@ import { prisma } from '../prisma.js';
 import {
   commitBoundaryExpiry,
   computeOverdueMeta,
+  countBorrowerActiveQuota,
   isRequestExpiredAt,
   lockBorrowerInTransaction,
   writeAuditLog,
@@ -24,13 +25,7 @@ export class RequestService {
     return prisma.$transaction(async (tx) => {
       await lockBorrowerInTransaction(tx, borrowerId);
 
-      const [pendingCount, loanCount] = await Promise.all([
-        tx.borrowRequest.count({ where: { borrowerId, status: RequestStatus.PENDING } }),
-        tx.loan.count({
-          where: { borrowerId, status: { in: [LoanStatus.ACTIVE, LoanStatus.OVERDUE] } },
-        }),
-      ]);
-      const activeQuota = pendingCount + loanCount;
+      const activeQuota = await countBorrowerActiveQuota(tx, borrowerId);
 
       if (activeQuota >= 3) {
         throw {
@@ -176,16 +171,17 @@ export class RequestService {
         return { kind: 'EXPIRED_BOUNDARY' as const };
       }
 
-      const reqUpdate = await tx.borrowRequest.updateMany({
-        where: { id: reqRecord.id, status: RequestStatus.PENDING },
-        data: { status: RequestStatus.CANCELLED },
-      });
+      // Consistent lock order across all reservation transitions: EquipmentItem -> BorrowRequest
       const itemUpdate = await tx.equipmentItem.updateMany({
         where: { id: reqRecord.itemId, status: ItemStatus.RESERVED },
         data: { status: ItemStatus.AVAILABLE },
       });
+      const reqUpdate = await tx.borrowRequest.updateMany({
+        where: { id: reqRecord.id, status: RequestStatus.PENDING },
+        data: { status: RequestStatus.CANCELLED },
+      });
 
-      if (reqUpdate.count !== 1 || itemUpdate.count !== 1) {
+      if (itemUpdate.count !== 1 || reqUpdate.count !== 1) {
         throw {
           status: 409,
           code: 'REQUEST_NOT_CANCELLABLE',

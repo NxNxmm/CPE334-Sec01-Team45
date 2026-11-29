@@ -53,6 +53,23 @@ export async function lockBorrowerInTransaction(
   await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${borrowerId} FOR UPDATE`;
 }
 
+/**
+ * Counts a borrower's open obligations (PENDING requests + ACTIVE/OVERDUE loans)
+ * in a single PostgreSQL SQL statement so both sides observe one consistent snapshot.
+ */
+export async function countBorrowerActiveQuota(
+  tx: Prisma.TransactionClient,
+  borrowerId: string
+): Promise<number> {
+  const rows = await tx.$queryRaw<Array<{ total: number }>>`
+    SELECT (
+      (SELECT COUNT(*)::int FROM "BorrowRequest" WHERE "borrowerId" = ${borrowerId} AND "status"::text = 'PENDING') +
+      (SELECT COUNT(*)::int FROM "Loan" WHERE "borrowerId" = ${borrowerId} AND "status"::text IN ('ACTIVE', 'OVERDUE'))
+    )::int AS total
+  `;
+  return Number(rows[0]?.total ?? 0);
+}
+
 export async function ensureSystemActor(tx: Prisma.TransactionClient): Promise<string> {
   await tx.user.upsert({
     where: { id: SYSTEM_ACTOR_ID },
@@ -108,21 +125,25 @@ export async function writeAuditLog(
 
 /**
  * Atomically expires a pending post-rollout request that has crossed the 48-hour threshold.
- * Returns true if this transaction committed the expiry transition; false if a concurrent writer beat it.
+ * Locks EquipmentItem before BorrowRequest (canonical order matching checkout/cancel/reject/expire)
+ * and rolls back via caller throw if either conditional update returns count !== 1.
  */
 export async function commitBoundaryExpiry(
   tx: Prisma.TransactionClient,
   requestRecord: { id: string; itemId: string; item: Pick<EquipmentItem, 'status'> }
 ): Promise<boolean> {
-  const reqUpd = await tx.borrowRequest.updateMany({
-    where: { id: requestRecord.id, status: RequestStatus.PENDING },
-    data: { status: RequestStatus.EXPIRED },
-  });
   const itemUpd = await tx.equipmentItem.updateMany({
     where: { id: requestRecord.itemId, status: ItemStatus.RESERVED },
     data: { status: ItemStatus.AVAILABLE },
   });
-  if (reqUpd.count !== 1 || itemUpd.count !== 1) {
+  if (itemUpd.count !== 1) {
+    return false;
+  }
+  const reqUpd = await tx.borrowRequest.updateMany({
+    where: { id: requestRecord.id, status: RequestStatus.PENDING },
+    data: { status: RequestStatus.EXPIRED },
+  });
+  if (reqUpd.count !== 1) {
     return false;
   }
   await writeAuditLog(tx, {
