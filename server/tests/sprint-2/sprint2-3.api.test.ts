@@ -805,6 +805,36 @@ describe('Sprint 2 & Sprint 3 Phase 1 Contracts (Features F-02..F-08)', () => {
       expect((await prisma.equipmentItem.findUnique({ where: { id: mismatchItem.id } }))?.status).toBe(ItemStatus.CHECKED_OUT);
       expect(await prisma.auditLog.count({ where: { entityId: mismatchItem.id, action: 'REQUEST_EXPIRED' } })).toBe(0);
 
+      // Deterministic 2nd-write rollback: item RESERVED -> AVAILABLE succeeds (count=1), then request update fails (count=0)
+      const rbPair = await createPendingReq(fakeBUser.id, 'EXP-RB2', exactCutoff);
+      const extRbPrisma = new PrismaClient();
+      await extRbPrisma.$connect();
+      try {
+        const lockAndMutateReq = extRbPrisma.$transaction(async (tx) => {
+          await tx.$queryRaw`SELECT id FROM "BorrowRequest" WHERE id = ${rbPair.request.id} FOR UPDATE`;
+          await new Promise((r) => setTimeout(r, 120));
+          await tx.borrowRequest.update({
+            where: { id: rbPair.request.id },
+            data: { status: RequestStatus.CANCELLED },
+          });
+        });
+
+        await new Promise((r) => setTimeout(r, 30));
+        const rbSweepRes = await request(app)
+          .post('/api/v1/custodian/requests/expire-stale')
+          .set('Authorization', `Bearer ${fcCustToken}`)
+          .send({});
+        await lockAndMutateReq;
+
+        expect(rbSweepRes.status).toBe(200);
+        expect(rbSweepRes.body.data.expiredRequestIds).not.toContain(rbPair.request.id);
+        expect((await prisma.equipmentItem.findUnique({ where: { id: rbPair.item.id } }))?.status).toBe(ItemStatus.RESERVED);
+        expect((await prisma.borrowRequest.findUnique({ where: { id: rbPair.request.id } }))?.status).toBe(RequestStatus.CANCELLED);
+        expect(await prisma.auditLog.count({ where: { entityId: rbPair.item.id, action: 'REQUEST_EXPIRED' } })).toBe(0);
+      } finally {
+        await extRbPrisma.$disconnect();
+      }
+
       // Repeat sweep writes 0 duplicate REQUEST_EXPIRED audit rows
       const repeatSweep = await request(app)
         .post('/api/v1/custodian/requests/expire-stale')

@@ -82,10 +82,10 @@
 ## 4. TDD RED → GREEN Execution Record
 
 - **RED Evidence Log:** [tdd-red.log](./evidence/tdd-red.log) — **Tested SHA: `4572977`** (atop contract commit `e584f94`). Observed `49` Sprint 1 server PASS + `18` Sprint 2/3 server FAIL (`404`/`400->201`/`83->55` assertions); `25` Sprint 1 client PASS + `5` Sprint 2/3 client FAIL (`UI-S2-01`..`UI-S2-04`, `UI-S3-01` missing element errors).
-- **GREEN Evidence Log:** [tdd-green.log](./evidence/tdd-green.log) — **Tested Source Tree:** `471d1b7` + PR `#70` review-fix commit (consistent single-statement quota snapshot + borrower lock on checkout, unified `User -> EquipmentItem -> BorrowRequest` lock order, `FOR UPDATE` inventory status audit, and concurrent race/rollback regressions). Issue **`#68`** stays linked until the reviewed release merges to `main` and live Cloud Run verification is recorded:
+- **GREEN Evidence Log:** [tdd-green.log](./evidence/tdd-green.log) — **Tested Source Tree:** `71930f7` + deterministic 2nd-write rollback test commit (`server/src/` and `client/src/` identical to reviewed `71930f7`). Issue **`#68`** stays linked until the reviewed release merges to `main` and live Cloud Run verification is recorded:
   - `npm run build` → PASS (`client/dist` & `server/dist`)
   - `npm test` (PostgreSQL `equipflow_test`) → **6/6 files, 68/68 passed** (`0` failed, `0` skipped)
   - `npm run test:client` → **6/6 files, 30/30 passed** (`0` failed, `0` skipped)
-  - `npx playwright test e2e/sprint-2/sprint2-3.spec.ts` (Chromium) → **3/3 passed** (`E2E-S2-01..03`, `0` failed, `0` skipped; full `8/8` Sprint 1+2 suite verified prior on `471d1b7` tree)
+  - `npm run test:e2e` (Full Chromium regression) → **8/8 passed** (`5/5` Sprint 1 access-control/checkout/override/layout/rejection + `3/3` Sprint 2/3 journeys & responsive viewports, `0` failed, `0` skipped)
 - **Live Cloud Run Verification Scope:** Pending Release PR merge to `main` (preserving `CPE-OSC-002`, `CPE-FPG-001`, and `seed_loan_checked_out`).
 - **Planned Final Delivery Exclusion (`13 Dec 2026`):** `API-S3-05`, `UI-S3-02` (`FR-21`), and `UAT-FINAL-01` remain unexecuted and are explicitly scheduled for Final Delivery.
