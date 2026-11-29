@@ -3,7 +3,7 @@
 ## CPE Equipment & Hardware Inventory and Borrowing System (EquipFlow)
 
 **Document ID:** `FEAT-01`  
-**Version:** `1.3.1` (PR `#67` Review Revision)  
+**Version:** `1.3.2` (PR `#69` Review Revision)  
 **Status:** Updated for Review (`#67`)  
 **Deliverable:** Project Deliverable 2 — Updated Feature Inventory  
 
@@ -51,7 +51,7 @@ The EquipFlow platform is partitioned into eight (8) discrete functional feature
 * **Scope in Sprint 1:**
   * Borrower submits a borrow request via `POST /api/v1/requests` with payload `{ itemId: string, requestNote?: string }`.
   * **Availability Validation:** Backend verifies item status is strictly `AVAILABLE` (`BR-01`). If already `RESERVED` or `CHECKED_OUT`, request is rejected with HTTP 400 (`ITEM_NOT_AVAILABLE`).
-  * **Quota Validation:** Backend verifies combined active count inside shared per-borrower lock & transaction: $\text{Count}(\text{Pending Requests}) + \text{Count}(\text{Open Loans in ACTIVE or OVERDUE}) < 3$ (`BR-04`), shared atomically with walk-in checkout. If $\ge 3$, rejected with HTTP 400 (`EXCEEDS_ACTIVE_QUOTA`).
+  * **Quota Validation:** Backend verifies combined active count inside a PostgreSQL transaction serialized by `SELECT ... FOR UPDATE` on the borrower's `User` row: $\text{Count}(\text{Pending Requests}) + \text{Count}(\text{Open Loans in ACTIVE or OVERDUE}) < 3$ (`BR-04`), shared across Cloud Run instances with walk-in checkout. If $\ge 3$, rejected with HTTP 400 (`EXCEEDS_ACTIVE_QUOTA`).
   * **Concurrency Protection:** Evaluation and status update to `RESERVED` execute within a database transaction; concurrent requests for the same item or exceeding quota are rejected with HTTP 409/400.
   * **Personal History:** Endpoint `GET /api/v1/requests/my` returns only the authenticated borrower's own requests and active loans. Strict ownership check ensures Borrower A cannot access Borrower B's records (`FR-11`).
 * **Scope in Sprint 2:** Request cancellation by borrower (`POST /api/v1/requests/:id/cancel`).
@@ -81,7 +81,7 @@ The EquipFlow platform is partitioned into eight (8) discrete functional feature
 
 ### F-06: Due Date Enforcement & Overdue Tracking
 
-* **Scope in Sprint 2:** Read endpoints dynamically surface `isOverdue` and `daysOverdue` flags without mutating DB; `POST /api/v1/custodian/loans/sync-overdue` persists delinquent `ACTIVE -> OVERDUE` transitions with `LOAN_MARKED_OVERDUE` audit entries. Open loans (`ACTIVE` + `OVERDUE`) count toward `BR-04` quota across both admission paths. `BR-06` expires post-rollout (`createdAt >= BR06_EFFECTIVE_AT`) `PENDING` requests at `>= 48h` (`PENDING -> EXPIRED`, item `RESERVED -> AVAILABLE`) via `POST /api/v1/custodian/requests/expire-stale` and boundary enforcement on cancel/reject/checkout while exempting protected pre-rollout fixtures (`CPE-OSC-002`, `CPE-FPG-001`).
+* **Scope in Sprint 2:** Read endpoints dynamically surface `isOverdue` and `daysOverdue` flags without mutating DB; `POST /api/v1/custodian/loans/sync-overdue` persists eligible past-due `ACTIVE -> OVERDUE` transitions once per loan with `LOAN_MARKED_OVERDUE` audit entries while exempting retained historical `seed_loan_checked_out`. Open loans (`ACTIVE` + `OVERDUE`) count toward `BR-04` quota across both admission paths via PostgreSQL row locks. `BR-06` expires post-rollout (`createdAt >= BR06_EFFECTIVE_AT`) `PENDING` requests at `>= 48h` (`PENDING -> EXPIRED`, item `RESERVED -> AVAILABLE`) via `POST /api/v1/custodian/requests/expire-stale` (per-item transactional rollback) and boundary enforcement on cancel/reject/checkout while exempting protected pre-rollout fixtures (`CPE-OSC-002`, `CPE-FPG-001`).
 * **Mapped Requirements:** `FR-18`, `BR-05`, `BR-06`.
 
 ### F-07: Catalog Filtering, Full-Text Search & Category Navigation

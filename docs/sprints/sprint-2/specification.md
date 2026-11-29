@@ -3,7 +3,7 @@
 ## CPE Equipment & Hardware Inventory and Borrowing System (EquipFlow)
 
 **Document ID:** `SPEC-S2-S3`  
-**Version:** `1.0.1` (PR `#67` Review Revision)  
+**Version:** `1.0.2` (PR `#69` Review Revision)  
 **Status:** Updated for Review (Contract-First — Issue `#67`)  
 **Linked Issue:** `#67` (`[D2-1] Define Sprint 2 & Sprint 3 Contracts, Baseline Revision, and Traceability Matrix`)  
 **Implementation Target Issue:** `#68` (`[D2-2]`)  
@@ -16,9 +16,10 @@
 ### 1.1 Continuity Anchor & Protected Fixture Policy
 - **Accepted Sprint 1 Baseline:** Git tag `v0.1.0-sprint1` (commit `e661a209`), delivering `F-01`, `F-02` (read), `F-03` (submit/history), and `F-04` (core counter checkout).
 - **Maintained Sprint 1 Release (Lab 7):** Git tag `v0.2.1-lab7` (commit `45606f438183e868cb0036c45387cfaed3f3b1c9`), Cloud Run revision `equipflow-00011-s8l`, introducing category-based loan duration policy (`BR-05` v2) and custodian bounded override (`1..maxDays`).
-- **Protected Retained Production Fixtures (Rollout Cutover `BR06_EFFECTIVE_AT`):**
+- **Protected Retained Production Fixtures (Rollout Cutover `BR06_EFFECTIVE_AT` / `LIFECYCLE_EFFECTIVE_AT`):**
   - Pre-existing production reservations and historical active loans retained from Lab 5 / Lab 6 (`CPE-OSC-002`, `CPE-FPG-001`, and `seed_loan_checked_out`) MUST remain intact during Sprint 2 rollout and post-deployment live checks.
   - `BR-06` automatic 48-hour expiry applies strictly to **post-rollout** pending requests (`request.createdAt >= policyEffectiveAt`, where production/default `BR06_EFFECTIVE_AT = 2026-11-29T16:00:00.000Z`, configurable via env `BR06_EFFECTIVE_AT` and injectable in service unit/API tests). Any pre-existing pending reservation created before `policyEffectiveAt` (specifically retained `CPE-OSC-002` and `CPE-FPG-001` reservations) is **explicitly exempt** from automatic `BR-06` expiration.
+  - Likewise, `POST /api/v1/custodian/loans/sync-overdue` explicitly **exempts** retained historical loans (`loan.id === 'seed_loan_checked_out'` OR `loan.checkedOutAt < policyEffectiveAt`) from automatic `ACTIVE -> OVERDUE` persistence so `seed_loan_checked_out` remains preserved during rollout and live verification (while read endpoints still surface dynamic `isOverdue`/`daysOverdue` flags for display). Only synthetic/post-rollout past-due `ACTIVE` loans (`checkedOutAt >= policyEffectiveAt` and `id !== 'seed_loan_checked_out'`) are transitioned to `OVERDUE`.
 - **Zero-Migration Database Guarantee:** `prisma/schema.prisma` already defines all Sprint 2 and Sprint 3 enums and tables:
   - `EquipmentItem.status` (`AVAILABLE`, `RESERVED`, `CHECKED_OUT`, `MAINTENANCE`, `RETIRED`)
   - `BorrowRequest.status` (`PENDING`, `APPROVED`, `REJECTED`, `CANCELLED`, `EXPIRED`) and `rejectionReason`
@@ -114,16 +115,21 @@ All protected endpoints enforce `requireAuth` (`401 UNAUTHENTICATED` / `TOKEN_RE
   1. **Phase 5 Expiry Boundary:** If an eligible (`createdAt >= policyEffectiveAt`) `PENDING` request has `age >= 48h` before Phase 6/7 allocation, commit `BorrowRequest -> EXPIRED`, `EquipmentItem -> AVAILABLE`, and `AuditLog` (`REQUEST_EXPIRED`, `performedById: SYSTEM_ACTOR_ID`, `actorMode: "SYSTEM_AUTOMATED"`), then return `409 REQUEST_EXPIRED`. If a request is already `EXPIRED` or lost a concurrent sweep race, return `409 CONCURRENT_CHECKOUT_CONFLICT` (`"Checkout failed: the request has expired or is no longer pending."`).
   2. **Audit Write:** Committed checkout writes atomic `AuditLog` (`entityType: "Loan"`, `entityId: item.id`, `action: "CHECKOUT_RECORDED"`, `performedById: custodianId`, `details: { requestId, loanId: loan.id, itemId: item.id, borrowerId, loanDurationDays: effectiveDays, fromStatus: "RESERVED", toStatus: "CHECKED_OUT", actorMode: "CUSTODIAN_ACTION" }`).
 
-#### `POST /api/v1/custodian/checkouts/walk-in` — Atomic Shared `BR-04` Quota
+#### `POST /api/v1/custodian/checkouts/walk-in` — Cross-Instance Database-Backed `BR-04` Quota Lock
 - **Access:** `CUSTODIAN` only (`BR-03`).
 - **Request Body:** `{ "borrowerId": string, "itemId": string, "checkoutNotes"?: string, "loanDurationDays"?: number | null }`
-- **Shared Admission Serialization & Zero-Mutation Precedence:**
+- **Cross-Instance Database Serialization & Zero-Mutation Precedence:**
   1. **Payload & Lower-Bound Check:** Validate `borrowerId` and `itemId` are non-empty strings (`400 INVALID_PAYLOAD`), `checkoutNotes` is string/null/undefined (`400 INVALID_CHECKOUT_NOTES`), and `loanDurationDays` passes `validateLoanDurationInput` (`400 INVALID_LOAN_DURATION`).
   2. **Borrower Validation:** Verify `borrowerId` exists (`404 BORROWER_NOT_FOUND`), `role === 'BORROWER'`, and `isActive === true` (`400 INVALID_BORROWER`).
-  3. **Shared Per-Borrower Lock (`enqueueForBorrower(borrowerId, ...)`):** Both `POST /api/v1/requests` and `POST /api/v1/custodian/checkouts/walk-in` execute their `prisma.$transaction` inside the **same shared per-borrower lock** (`server/src/services/borrower-lock.ts`). Two concurrent requests/walk-ins for *different* items belonging to the same borrower serialize cleanly — eliminating quota races.
-  4. **No Preliminary Commit Outside Lock/Transaction:** Walk-in checkout does **NOT** run any separate pre-transaction sweep. Any rejected walk-in (`400`, `404`, `409`) produces **strictly zero DB mutations**.
+  3. **Database-Backed Row Lock Shared Across Both Admission Paths (Multi-Instance Safe):** Both `POST /api/v1/requests` and `POST /api/v1/custodian/checkouts/walk-in` share an identical PostgreSQL transaction-scoped row lock as the very first statement inside `prisma.$transaction`:
+     ```sql
+     SELECT id FROM "User" WHERE id = $1 FOR UPDATE
+     ```
+     (invoked via a shared database helper `lockBorrowerInTransaction(tx, borrowerId)` using `tx.$queryRaw`). Because PostgreSQL holds the row lock until transaction commit/rollback, two concurrent requests or mixed request + walk-in calls targeting *different* equipment items serialize deterministically **across multiple Cloud Run instances, multiple Node processes, and independent Prisma clients** — with zero reliance on in-memory process queues.
+  4. **No Preliminary Commit Outside Transaction:** Walk-in checkout does **NOT** run any separate pre-transaction sweep. Any rejected walk-in (`400`, `404`, `409`) rolls back cleanly with **strictly zero DB mutations**.
   5. **Atomic Single-Transaction Evaluation (`prisma.$transaction`):**
-     - **Quota Check (`BR-04`):** Inside the transaction, count `PENDING` requests + open loans (`status IN ['ACTIVE', 'OVERDUE']`) for `borrowerId`. If `>= 3`, abort and return `400 EXCEEDS_ACTIVE_QUOTA` (zero mutations).
+     - **Acquire Row Lock (`lockBorrowerInTransaction(tx, borrowerId)`):** Serializes concurrent admissions for `borrowerId` across all processes.
+     - **Quota Check (`BR-04`):** Inside the locked transaction, count `PENDING` requests + open loans (`status IN ['ACTIVE', 'OVERDUE']`) for `borrowerId`. If `>= 3`, abort and return `400 EXCEEDS_ACTIVE_QUOTA` (zero mutations).
      - **Item Availability (`BR-01`):** Lookup `EquipmentItem` by `itemId` (`404 ITEM_NOT_FOUND` if missing). Must be strictly `AVAILABLE` (`400 ITEM_NOT_AVAILABLE` if `RESERVED`/`CHECKED_OUT`/`MAINTENANCE`/`RETIRED`).
      - **Category Max Check (`BR-05` v2):** `resolveLoanDurationDays(item.category, requestedDays)` — throws `400 INVALID_LOAN_DURATION` if `loanDurationDays > maxDays` with zero mutation.
      - **Conditional Allocation & Audit:** `equipmentItem.updateMany({ where: { id: itemId, status: AVAILABLE }, data: { status: CHECKED_OUT } })` (`409 CONCURRENT_CHECKOUT_CONFLICT` if `count !== 1`), `loan.create({ requestId: null, ... })`, and atomic `AuditLog` (`entityType: "Loan"`, `entityId: itemId`, `action: "WALKIN_CHECKOUT"`, `performedById: custodianId`, `details: { loanId: loan.id, itemId, borrowerId, loanDurationDays: effectiveDays, fromStatus: "AVAILABLE", toStatus: "CHECKED_OUT", actorMode: "CUSTODIAN_ACTION" }`).
@@ -154,18 +160,21 @@ All protected endpoints enforce `requireAuth` (`401 UNAUTHENTICATED` / `TOKEN_RE
 - When returning open loans (`ACTIVE` + `OVERDUE`) in `GET /api/v1/requests/my` and `GET /api/v1/custodian/requests`, the backend computes transient display flags dynamically (`isOverdue: loan.status === 'OVERDUE' || loan.dueDate.getTime() < now.getTime()`, `daysOverdue: isOverdue ? Math.max(1, Math.ceil((now - dueDate) / DAY_MS)) : 0`) without side-effect writes.
 - Active Quota (`BR-04`) counts `BorrowRequest(PENDING)` + `Loan(ACTIVE | OVERDUE)` uniformly across both `POST /api/v1/requests`, `POST /api/v1/custodian/checkouts/walk-in`, and `GET /api/v1/requests/my` (`activeQuota = pendingCount + openLoanCount`).
 
-#### Explicit Persisted Maintenance Endpoints & Accountable Actors
-1. **`POST /api/v1/custodian/loans/sync-overdue`** (`CUSTODIAN` only; optional body `{ asOf?: string }` restricted to non-production test/verification or server `now()`):
+#### Explicit Persisted Maintenance Endpoints, Protected Loans & Accountable Actors
+1. **`POST /api/v1/custodian/loans/sync-overdue`** (`CUSTODIAN` only):
    - Finds `Loan` rows where `status = ACTIVE` and `dueDate < now`.
-   - Inside `prisma.$transaction`, transitions each eligible loan via conditional `updateMany({ where: { id: loan.id, status: 'ACTIVE' }, data: { status: 'OVERDUE' } })` and appends an atomic `AuditLog` (`entityType: "Loan"`, `entityId: loan.itemId`, `action: "LOAN_MARKED_OVERDUE"`, `performedById: custodianId ?? SYSTEM_ACTOR_ID`, `details: { loanId: loan.id, itemId: loan.itemId, borrowerId: loan.borrowerId, fromStatus: "ACTIVE", toStatus: "OVERDUE", dueDate: loan.dueDate.toISOString(), actorMode: custodianTriggered ? "CUSTODIAN_TRIGGERED" : "SYSTEM_AUTOMATED" }`).
-   - Returns `200 OK` with `{ overdueCount, updatedLoanIds }`.
+   - Protected historical fixtures (`loan.id === 'seed_loan_checked_out'` OR `loan.checkedOutAt < policyEffectiveAt`) are **exempt** and counted in `skippedProtectedCount` without mutating DB so `seed_loan_checked_out` remains intact during rollout and live verification.
+   - Each eligible past-due loan executes inside its own `prisma.$transaction` using conditional `loan.updateMany({ where: { id: loan.id, status: 'ACTIVE' }, data: { status: 'OVERDUE' } })`.
+   - **Rollback & No-Duplicate-Audit Guarantee:** Only if `loan.updateMany` returns `count === 1` does the transaction write one `AuditLog` (`entityType: "Loan"`, `entityId: loan.itemId`, `action: "LOAN_MARKED_OVERDUE"`, `performedById: custodianId`, `details: { loanId: loan.id, itemId: loan.itemId, borrowerId: loan.borrowerId, fromStatus: "ACTIVE", toStatus: "OVERDUE", dueDate: loan.dueDate.toISOString(), actorMode: "CUSTODIAN_TRIGGERED" }`). If `count === 0` (lost concurrent race to return or another sync), the transaction aborts/skips cleanly with **zero** audit writes and zero duplicate audits.
+   - Returns `200 OK` with `{ overdueCount, updatedLoanIds, skippedProtectedCount }`.
 2. **`POST /api/v1/custodian/requests/expire-stale`** (`CUSTODIAN` only):
    - Evaluates `cutoff = new Date(now.getTime() - 48 * 60 * 60 * 1000)` and respects `policyEffectiveAt` (`createdAt >= policyEffectiveAt`).
    - Retained pre-rollout reservations (`createdAt < policyEffectiveAt`, e.g., Lab 5/Lab 6 `CPE-OSC-002` and `CPE-FPG-001`) are **never** expired by this sweep.
-   - For each eligible `PENDING` request with `createdAt <= cutoff` inside `prisma.$transaction`:
+   - Each candidate request executes inside its own `prisma.$transaction`:
      - Conditionally updates `BorrowRequest` (`where: { id, status: PENDING } -> EXPIRED`).
      - Conditionally updates `EquipmentItem` (`where: { id: itemId, status: RESERVED } -> AVAILABLE`).
-     - Only if both conditional updates succeeded (`count === 1`), writes atomic `AuditLog` (`entityType: "BorrowRequest"`, `entityId: request.itemId`, `action: "REQUEST_EXPIRED"`, `performedById: custodianId` [with `actorMode: "CUSTODIAN_TRIGGERED"` when invoked via custodian endpoint, or `SYSTEM_ACTOR_ID` `seed_user_system` with `actorMode: "SYSTEM_AUTOMATED"` when enforced by automatic boundary check — **never** attributed to the borrower], `details: { requestId: request.id, itemId: request.itemId, fromStatus: "PENDING", toStatus: "EXPIRED", expiredAfterHours: 48, actorMode }`).
+     - **Explicit Partial-Update Rollback Guarantee:** If EITHER `borrowRequestUpdate.count !== 1` OR `equipmentItemUpdate.count !== 1` (for example, lost concurrent race or state mismatch where request succeeded alone), the transaction immediately throws an internal rollback sentinel so PostgreSQL rolls back the entire per-item transaction — guaranteeing zero partial mutation and zero orphan/duplicate `AuditLog` rows.
+     - Only when both `count === 1` does the transaction write one `AuditLog` (`entityType: "BorrowRequest"`, `entityId: request.itemId`, `action: "REQUEST_EXPIRED"`, `performedById: custodianId` [with `actorMode: "CUSTODIAN_TRIGGERED"` when invoked via custodian endpoint, or `SYSTEM_ACTOR_ID` `seed_user_system` with `actorMode: "SYSTEM_AUTOMATED"` when enforced by automatic boundary check — **never** attributed to the borrower], `details: { requestId: request.id, itemId: request.itemId, fromStatus: "PENDING", toStatus: "EXPIRED", expiredAfterHours: 48, actorMode }`).
    - Returns `200 OK` with `{ expiredCount, expiredRequestIds, skippedProtectedCount }`.
 
 ---
@@ -204,7 +213,9 @@ Because `prisma/schema.prisma` binds `AuditLog.entityId` via foreign key to `Equ
   10. `LOAN_RETURNED` (`Loan ACTIVE|OVERDUE -> RETURNED`, `EquipmentItem -> AVAILABLE|MAINTENANCE`)
 - `details`: sanitized JSON string capturing subject IDs (`itemId`, plus `requestId` and/or `loanId` when applicable), `fromStatus`, `toStatus`, `actorMode` (`USER_ACTION` | `CUSTODIAN_ACTION` | `CUSTODIAN_TRIGGERED` | `SYSTEM_AUTOMATED`), and sanitized notes/reason (zero credentials or tokens).
 - `performedById`: Accountable `User.id` — authenticated user for user/custodian actions, authenticated custodian for custodian-triggered sweep actions, or `seed_user_system` (`isActive: false`, login-blocked system actor) for automated system/boundary transitions.
-- **Atomicity Rule:** Every `AuditLog.create(...)` executes strictly inside the **same `prisma.$transaction`** as the committed state transition. Failed or rejected requests roll back cleanly with zero `AuditLog` writes.
+- **Atomicity & Distinction of `4xx` Outcomes:**
+  1. **Rejected No-Op Operations (`400`/`401`/`403`/`404`, or `409` with no committed transition such as duplicate checkout/return/status conflict):** Entire transaction rolls back (or aborts pre-write) with **strictly zero DB mutations and zero `AuditLog` rows written**.
+  2. **Committed Boundary Expiry (`409 REQUEST_EXPIRED` on Cancel/Reject/Checkout at `>= 48h`):** The system commits the boundary expiry transition (`PENDING -> EXPIRED`, `RESERVED -> AVAILABLE`) inside its transaction along with **exactly one `REQUEST_EXPIRED` `AuditLog` row** (attributed to `seed_user_system`), then rejects the caller's requested action with `409 REQUEST_EXPIRED` and writes **zero** `REQUEST_CANCELLED` / `REQUEST_REJECTED` / `CHECKOUT_RECORDED` rows.
 
 ### 3.2 `GET /api/v1/custodian/logs` (`FR-20` — Delivered in Deliverable 2)
 - **Access:** `CUSTODIAN` only (`401` unauthenticated, `403 FORBIDDEN_ROLE` for Borrower). Strictly read-only.
@@ -255,11 +266,11 @@ Because `prisma/schema.prisma` binds `AuditLog.entityId` via foreign key to `Equ
 - **AC-S2-07 (`FR-16`):** Custodian rejects eligible `PENDING` request with `rejectionReason` -> request `REJECTED`, item restored to `AVAILABLE`, `rejectionReason` visible in borrower history, `REQUEST_REJECTED` audited.
 - **AC-S2-08 (`FR-16`, `BR-06`):** Missing/blank `rejectionReason` returns `400 INVALID_REJECTION_REASON`; rejecting non-pending returns `409`; rejecting an eligible request at `>= 48h` expires atomically and returns `409 REQUEST_EXPIRED`.
 - **AC-S2-09 (`FR-15`, `BR-01`, `BR-05`):** Custodian executes walk-in checkout of `AVAILABLE` item for active borrower with optional `loanDurationDays` -> `201`, `Loan` created (`requestId: null`, `custodianId` recorded), item becomes `CHECKED_OUT`, `WALKIN_CHECKOUT` audited.
-- **AC-S2-10 (`FR-15`, `BR-04`, `BR-05`):** Walk-in checkout shares per-borrower quota serialization with `POST /api/v1/requests`, enforces `PENDING + ACTIVE + OVERDUE < 3` inside its atomic transaction (`400 EXCEEDS_ACTIVE_QUOTA`), rejects unavailable items (`400/409`) and over-max durations (`400 INVALID_LOAN_DURATION`) with **strictly zero DB mutation**.
+- **AC-S2-10 (`FR-15`, `BR-04`, `BR-05`):** Both `POST /api/v1/requests` and `POST /api/v1/custodian/checkouts/walk-in` serialize per borrower via PostgreSQL `SELECT ... FOR UPDATE` row locking inside `prisma.$transaction` (holding across multiple Cloud Run instances/DB clients), enforce `PENDING + ACTIVE + OVERDUE < 3` (`400 EXCEEDS_ACTIVE_QUOTA`), and reject unavailable items (`400/409`) or over-max durations (`400 INVALID_LOAN_DURATION`) with **strictly zero DB/audit mutations**.
 - **AC-S2-11 (`FR-17`):** Custodian returns `ACTIVE` or `OVERDUE` loan with `NEW`/`GOOD`/`FAIR` -> loan `RETURNED`, `returnedAt` saved, item becomes `AVAILABLE` with updated `condition`, `LOAN_RETURNED` audited.
 - **AC-S2-12 (`FR-17`):** Custodian returns loan with `DAMAGED` -> loan `RETURNED`, item becomes `MAINTENANCE` (`condition: DAMAGED`), `LOAN_RETURNED` audited.
 - **AC-S2-13 (`FR-17`, `BR-07`):** Duplicate return on already `RETURNED` loan returns `409 LOAN_ALREADY_RETURNED` with zero DB/audit mutation.
-- **AC-S2-14 (`FR-18`, `BR-05`):** Read endpoints dynamically surface `isOverdue`/`daysOverdue` without mutating DB; `POST /api/v1/custodian/loans/sync-overdue` persists `ACTIVE -> OVERDUE` and writes `LOAN_MARKED_OVERDUE` audit logs; overdue loans count toward `BR-04` quota across both admission paths.
+- **AC-S2-14 (`FR-18`, `BR-05`):** Read endpoints dynamically surface `isOverdue`/`daysOverdue` without mutating DB; `POST /api/v1/custodian/loans/sync-overdue` preserves retained historical `seed_loan_checked_out` while persisting eligible past-due `ACTIVE -> OVERDUE` transitions once per loan with atomic `LOAN_MARKED_OVERDUE` audit logs (no duplicate audits); overdue loans count toward `BR-04` quota across both admission paths.
 - **AC-S2-15 (`BR-06`):** Ordinary reads remain strictly read-only. Post-rollout `PENDING` requests at `< 48h` (`47h59m59s`) remain `PENDING`; requests at `>= 48h` (exact `48h00m00s` inclusive and later) expire atomically (`EXPIRED` + `AVAILABLE` + `REQUEST_EXPIRED` audit without misattributing to the borrower). Pre-rollout retained reservations (`createdAt < BR06_EFFECTIVE_AT`, protecting `CPE-OSC-002` and `CPE-FPG-001`) are preserved intact.
 - **AC-S2-16 (`FR-19`):** `GET /api/v1/items?search=...&category=...&status=...` returns `data: EquipmentItem[]` with `loanPolicy` and `meta: { total, categories, timestamp }` while preserving Sprint 1 unfiltered contract.
 - **AC-S2-17 (`NFR-04`):** `GET /api/v1/items` achieves p95 local latency `< 200 ms` across a dataset of `>= 50` items.
@@ -268,7 +279,7 @@ Because `prisma/schema.prisma` binds `AuditLog.entityId` via foreign key to `Equ
 - **AC-S2-20..22 (Regression & E2E Continuity):** Sprint 1 authentication, `jti` revocation, request quota, and `BR-05` checkout continue passing alongside Sprint 2 workflows.
 
 ### Sprint 3 Acceptance Criteria (`AC-S3-01` – `AC-S3-06`)
-- **AC-S3-01 (`FR-20`, `BR-08`):** Every committed domain transition across all 10 actions writes an atomic `AuditLog` row inside its transaction with subject IDs, `entityId`, accountable `performedById` (`seed_user_system` for system/boundary automation, never the borrower on automated expiry), and zero rows written on rejected/rolled-back operations.
+- **AC-S3-01 (`FR-20`, `BR-08`):** Every committed domain transition across all 10 actions writes an atomic `AuditLog` row inside its transaction with subject IDs, `entityId`, and accountable `performedById` (`seed_user_system` for automated transitions, never the borrower on automated expiry). Purely rejected no-op requests write **0** `AuditLog` rows, whereas a committed `>= 48h` boundary expiry commits **1** `REQUEST_EXPIRED` (`seed_user_system`) row while returning `409 REQUEST_EXPIRED` with **0** cancel/reject/checkout audit rows.
 - **AC-S3-02 (`FR-20`, `NFR-02`):** `GET /api/v1/custodian/logs` returns newest-first audit entries with actor & item metadata, supports `action`/`itemId`/`limit` filtering, and enforces `401` / `403` (`BORROWER` denied).
 - **AC-S3-03 (`FR-20`, UI):** Custodian Audit History tab renders persisted audit events and updates live after operations.
 - **AC-S3-04 (`NFR-05`):** Audit logs, returned loans, and inventory updates persist across fresh DB client reconnection / server restart and live Cloud Run verification.

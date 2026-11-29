@@ -3,7 +3,7 @@
 ## CPE Equipment & Hardware Inventory and Borrowing System (EquipFlow)
 
 **Document ID:** `SDS-SYS-01`  
-**Version:** `1.3.1` (PR `#67` Review Revision)  
+**Version:** `1.3.2` (PR `#69` Review Revision)  
 **Status:** Updated for Review (`#67`)  
 **Deliverable:** Project Deliverable 2 — Updated System-Level SDS  
 **Due Date:** 29 November 2026 at 23:59 (Aligned with LEB2)  
@@ -309,16 +309,16 @@ All endpoints strictly use the `/api/v1/` prefix:
 | `GET /api/v1/auth/me` | Denied (401) | **Allowed** | **Allowed** | Returns authenticated profile and role | Sprint 1 |
 | `GET /api/v1/items` | Denied (401) | **Allowed** | **Allowed** | Strictly read-only catalog query returning `data: EquipmentItem[]` with `loanPolicy` and `meta: { total, categories, timestamp }`; supports optional `search`, `category`, `status` | Sprint 1 & 2 |
 | `GET /api/v1/items/:id` | Denied (401) | **Allowed** | **Allowed** | Strictly read-only single item details and specifications | Sprint 1 |
-| `POST /api/v1/requests` | Denied (401) | **Allowed** | Denied (403) | Item must be `AVAILABLE` (`BR-01`); shared per-borrower lock enforcing Active Quota (`PENDING + ACTIVE + OVERDUE`) $\le 3$ (`BR-04`) | Sprint 1 & 2 |
+| `POST /api/v1/requests` | Denied (401) | **Allowed** | Denied (403) | Item must be `AVAILABLE` (`BR-01`); PostgreSQL `SELECT ... FOR UPDATE` row lock enforcing Active Quota (`PENDING + ACTIVE + OVERDUE`) $\le 3$ (`BR-04`) | Sprint 1 & 2 |
 | `GET /api/v1/requests/my` | Denied (401) | **Allowed** | Denied (403) | Read-only scoped to authenticated `userId` (`FR-11`), dynamically surfaces overdue flags | Sprint 1 & 2 |
 | `POST /api/v1/requests/:id/cancel` | Denied (401) | **Allowed** | Denied (403) | Ownership check (`403 FORBIDDEN_OWNERSHIP`); enforces 48h `BR-06` boundary atomically | Sprint 2 |
 | `GET /api/v1/custodian/requests` | Denied (401) | Denied (403) | **Allowed** | Read-only pending requests + active/overdue loans with `loanPolicy` & dynamic overdue flags | Sprint 1 & 2 |
 | `GET /api/v1/custodian/borrowers` | Denied (401) | Denied (403) | **Allowed** | Lists active borrowers (`isActive: true`) for Walk-in Checkout selection | Sprint 2 |
 | `POST /api/v1/custodian/checkouts` | Denied (401) | Denied (403) | **Allowed** | Item must be `RESERVED` for matching request (`BR-01`, `BR-02`); optional `loanDurationDays` within category bounds (`BR-05`); atomic 48h boundary guard | Sprint 1 & 2 |
-| `POST /api/v1/custodian/checkouts/walk-in` | Denied (401) | Denied (403) | **Allowed** | Shared per-borrower lock & single transaction (`AVAILABLE -> CHECKED_OUT`), `BR-04` quota + `BR-05` bounds; zero mutation on rejection | Sprint 2 |
+| `POST /api/v1/custodian/checkouts/walk-in` | Denied (401) | Denied (403) | **Allowed** | PostgreSQL `SELECT ... FOR UPDATE` row lock & single transaction (`AVAILABLE -> CHECKED_OUT`), `BR-04` quota + `BR-05` bounds; zero mutation on rejection | Sprint 2 |
 | `POST /api/v1/custodian/requests/:id/reject` | Denied (401) | Denied (403) | **Allowed** | Requires non-blank `rejectionReason`; enforces 48h boundary atomically; item $\rightarrow$ `AVAILABLE` | Sprint 2 |
-| `POST /api/v1/custodian/requests/expire-stale` | Denied (401) | Denied (403) | **Allowed** | Expires post-rollout (`createdAt >= BR06_EFFECTIVE_AT`) `PENDING` requests at `>= 48h` (`BR-06`), preserving protected fixtures | Sprint 2 |
-| `POST /api/v1/custodian/loans/sync-overdue` | Denied (401) | Denied (403) | **Allowed** | Persists `ACTIVE -> OVERDUE` transitions and writes `LOAN_MARKED_OVERDUE` audit rows | Sprint 2 |
+| `POST /api/v1/custodian/requests/expire-stale` | Denied (401) | Denied (403) | **Allowed** | Expires post-rollout (`createdAt >= BR06_EFFECTIVE_AT`) `PENDING` requests at `>= 48h` per-item atomically (`BR-06`), preserving protected fixtures | Sprint 2 |
+| `POST /api/v1/custodian/loans/sync-overdue` | Denied (401) | Denied (403) | **Allowed** | Persists eligible `ACTIVE -> OVERDUE` transitions once per loan (`LOAN_MARKED_OVERDUE`) while preserving `seed_loan_checked_out` | Sprint 2 |
 | `POST /api/v1/custodian/returns` | Denied (401) | Denied (403) | **Allowed** | Enforces unidirectional `BR-07`; sets condition; item $\rightarrow$ `AVAILABLE` (or `MAINTENANCE` if `DAMAGED`) | Sprint 2 |
 | `POST /api/v1/custodian/items` | Denied (401) | Denied (403) | **Allowed** | Custodian registers new equipment asset (`409` on duplicate tag/serial) | Sprint 2 |
 | `PATCH /api/v1/custodian/items/:id/status` | Denied (401) | Denied (403) | **Allowed** | Custodian marks item `AVAILABLE`, `MAINTENANCE`, or `RETIRED` (`409` if reserved/checked out) | Sprint 2 |
