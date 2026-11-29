@@ -3,8 +3,8 @@
 ## CPE Equipment & Hardware Inventory and Borrowing System (EquipFlow)
 
 **Document ID:** `TRACE-01`  
-**Version:** `1.1.0`  
-**Status:** Approved
+**Version:** `1.2.0` (Lab 7 Maintenance Revision `#57` / `#58`)  
+**Status:** Approved (Maintained Sprint 1 Revision Proposed)
 **Deliverable:** Project Deliverable 1 — Part B  
 
 ---
@@ -24,7 +24,7 @@ This matrix maps all Functional Requirements (FR), Business Rules (BR), and Non-
 | **FR-03** | Functional | Logout & per-token jti revocation | **F-01** | Sprint 1 | API Test verifying 401 on revoked token & 200 on concurrent session (`TEST-AUTH-03`) |
 | **FR-04** | Functional | Server-side role authorization guard | **F-01** | Sprint 1 | API Integration Test (`TEST-AUTH-04`) |
 | **FR-05** | Functional | Browse equipment catalog (`/api/v1/items`) | **F-02** | Sprint 1 | UI Journey / E2E (`TEST-CAT-01`) |
-| **FR-06** | Functional | Inspect equipment details & serial | **F-02** | Sprint 1 | API Integration Test (`TEST-CAT-02`) |
+| **FR-06** | Functional | Inspect equipment details, serial & category `loanPolicy` | **F-02** | Sprint 1 | API Integration Test (`TEST-CAT-02`, `API-07-05`, `UI-07-01`) |
 | **FR-07** | Functional | Custodian create new equipment | **F-02** | Sprint 2 | API & UI Test (Sprint 2 contract) |
 | **FR-08** | Functional | Custodian manage item maintenance | **F-02** | Sprint 2 | API & UI Test (Sprint 2 contract) |
 | **FR-09** | Functional | Borrower submit borrow request | **F-03** | Sprint 1 | E2E & API Integration (`TEST-REQ-01`) |
@@ -32,7 +32,7 @@ This matrix maps all Functional Requirements (FR), Business Rules (BR), and Non-
 | **FR-11** | Functional | Cross-user data isolation (privacy) | **F-03** | Sprint 1 | API Security Test (`TEST-REQ-03`) |
 | **FR-12** | Functional | Borrower cancel pending request | **F-03** | Sprint 2 | API & UI Test (Sprint 2 contract) |
 | **FR-13** | Functional | Custodian pending request triage queue | **F-04** | Sprint 1 | UI Journey / E2E (`TEST-CHK-01`) |
-| **FR-14** | Functional | Custodian checkout reserved item & 7d due date | **F-04** | Sprint 1 | E2E & DB Integration (`TEST-CHK-02`) |
+| **FR-14** | Functional | Custodian checkout reserved item & bounded/category `dueDate` | **F-04** | Sprint 1 | E2E & DB Integration (`TEST-CHK-02`, `API-07-01..06`, `UI-07-02..03`, `E2E-07-01`) |
 | **FR-15** | Functional | Walk-in checkout by Custodian | **F-04** | Sprint 2 | API & UI Test (Sprint 2 contract) |
 | **FR-16** | Functional | Custodian reject borrow request | **F-04** | Sprint 2 | API & UI Test (Sprint 2 contract) |
 | **FR-17** | Functional | Process return & condition check | **F-05** | Sprint 2 | API & DB Integration (Sprint 2 contract) |
@@ -41,7 +41,7 @@ This matrix maps all Functional Requirements (FR), Business Rules (BR), and Non-
 | **BR-02** | Business Rule | Exclusive allocation & duplicate conflict rejection | **F-03, F-04** | Sprint 1 | Concurrency Stress Test (`TEST-RULE-02`) |
 | **BR-03** | Business Rule | Role segregation: Borrowers cannot checkout | **F-04** | Sprint 1 | API Security Test (`TEST-RULE-03`) |
 | **BR-04** | Business Rule | Active Quota: Count(requests) + Count(loans) $\le 3$ | **F-03** | Sprint 1 | Domain Unit & API Test (`TEST-RULE-04`) |
-| **BR-05** | Business Rule | 7-day default loan period saved on checkout | **F-04, F-06** | Sprint 1/2 | DB Assertion (`TEST-CHK-02`) & Sprint 2 Engine |
+| **BR-05** | Business Rule | Category loan duration policy & custodian bounded override | **F-04, F-06** | Sprint 1/2 | DB & API Boundary Assertions (`TEST-CHK-02`, `API-07-01..04`) & Sprint 2 Engine |
 | **BR-06** | Business Rule | 48-hour request expiration | **F-06** | Sprint 2 | Scheduler Unit Test (Sprint 2 contract) |
 | **BR-07** | Business Rule | Unidirectional loan state transitions | **F-05** | Sprint 2 | State Machine Unit Test (Sprint 2 contract) |
 | **BR-08** | Business Rule | Custodian accountability & audit actor | **F-04, F-08** | Sprint 1/3 | DB Assertion (`TEST-CHK-02`) & Sprint 3 Audit |
@@ -73,3 +73,4 @@ This matrix maps all Functional Requirements (FR), Business Rules (BR), and Non-
   3. `FR-03` updated: Server-side token invalidation is tested by asserting HTTP 401 on subsequent requests.
   4. `FR-15` (Walk-in checkout) moved to Sprint 2.
   5. `BR-05` clarified: 7-day `dueDate` is calculated and saved on checkout in Sprint 1; overdue processing logic added in Sprint 2.
+  6. **Lab 7 Maintenance Change (`#57` / `#58`):** `BR-05`, `FR-06`, and `FR-14` revised from fixed 7-day duration to deterministic category policy (`Measurement`: 3d default/5d max; `FPGA`: 5d default/7d max; `Microcontrollers`/fallback: 7d default/14d max) plus optional custodian-bounded integer `loanDurationDays` (`1..maxDays`, `400 INVALID_LOAN_DURATION`), `loanPolicy` metadata on catalog/desk endpoints, and live Checkout modal preview; historical `ACTIVE` loans remain unchanged.

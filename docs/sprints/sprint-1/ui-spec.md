@@ -3,8 +3,8 @@
 **EquipFlow Blue Matcha Design System**
 
 **Document ID:** `UI-SPEC-SPRINT-01`
-**Version:** `1.2.1`
-**Status:** Approved (Verified `v0.1.0-sprint1`)
+**Version:** `1.3.1` (Lab 7 Maintenance Revision `#57` / `#58`)
+**Status:** Approved (Baseline `v0.1.0-sprint1` / `e661a209`; Accepted Release `0ecf793`; Maintained Sprint 1 Contract Proposed)
 **Target Release:** `v0.1.0-sprint1`
 
 ---
@@ -104,6 +104,7 @@ Every status indicator combines distinct Blue Matcha color tokens with an explic
   - Below the login form, a prominent callout card styled with `background: #D9F0FF; border: 1px solid #B8E0FC; color: #31465A;` displaying local development credentials:
     - Borrower: `borrower@cpe.kmutt.ac.th` / `Password123!`
     - Custodian: `custodian@cpe.kmutt.ac.th` / `Password123!`
+- **Policy Note Banner:** Displays quota & loan policy summary (`"Up to 3 pending requests and active loans combined · Category-based loan durations"`).
 - **Error Handling:** If authentication fails, renders a dismissible red alert banner: `"Invalid email or password."`.
 
 ### 2.2 Top Navigation Bar (Global)
@@ -141,7 +142,7 @@ Every status indicator combines distinct Blue Matcha color tokens with an explic
       - Disabled state: Soft gray (`#E2E8F0`) with explicit text: `"Reserved"`, `"Checked Out"`, or `"Limit Reached (3/3)"`.
 - **Equipment Detail & Request Modal:**
   - Modal header styled in Deep Ocean (`#31465A`) with white text.
-  - Displays specifications, manufacturer serial number, and condition.
+  - Displays specifications, manufacturer serial number, physical condition, and **Loan Policy** (e.g., `3 days default (1–5 days max)` derived from `item.loanPolicy`).
   - Optional Textarea: `"Academic Purpose / Course Project Notes"` (max 250 characters).
   - Action: `"Confirm Request"` button (`#31465A`). Disables immediately on click to prevent duplicate submissions.
 
@@ -181,19 +182,26 @@ Every status indicator combines distinct Blue Matcha color tokens with an explic
      - Clicking `"Approve & Checkout"` opens the **Checkout Confirmation Modal**.
   2. **Active Loans Monitor:**
      - Summarizes all currently checked out items across the department.
-     - Columns: `Asset Tag`, `Equipment Name`, `Borrower Name`, `Checked Out At`, `Due Date` (7-day deadline), `Accountable Custodian`.
+     - Columns: `Asset Tag`, `Equipment Name`, `Borrower Name`, `Checked Out At`, `Due Date` (category-based / custodian-bounded deadline), `Accountable Custodian`.
 
 ### 3.2 Checkout Confirmation Modal
 
 * Modal header styled in Deep Ocean (`#31465A`) with white text.
 - Displays verified Borrower identity: `Student Borrower One (67070501001)`.
 - Displays verified Equipment identity: `CPE-OSC-001 (Rigol DS1054Z)`.
-- **7-Day Deadline Callout:**
-  - Boxed callout styled in **Frozen Aqua Accent** (`background: #D9F0FF; color: #31465A; border: 1px solid #B8E0FC; border-radius: 6px; padding: 12px;`):
-    - `📅 Scheduled Due Date: 19 November 2026 (7 days from today)`
+- **Bounded Loan Duration Control (`BR-05` v2):**
+  - Numeric input `Loan Duration (Days)` pre-filled with the asset's `item.loanPolicy.defaultDays` (e.g., `3` for `Measurement`, `5` for `FPGA`, `7` for `Microcontrollers`).
+  - Helper hint displays allowed range (e.g., `Category policy (Measurement): 3 days default, allowed 1–5 days`).
+  - Client-side validation prevents non-integer or out-of-range values with clear inline error feedback matching Blue Matcha error tokens (`#FEE2E2` / `#991B1B`).
+- **Dynamic Scheduled Due Date Callout (Client Estimate Clock & Authority):**
+  - Boxed callout styled in **Frozen Aqua Accent** (`background: #D9F0FF; color: #31465A; border: 1px solid #B8E0FC; border-radius: 6px; padding: 12px;`) showing a live client-side estimate computed from the client's current clock (`new Date().getTime() + loanDurationDays * 86,400,000 ms`), formatted deterministically in **`Asia/Bangkok` (`ICT`, UTC+7)** using `en-GB` (`DD Mon YYYY`):
+    - Example under reference time `29 Nov 2026 12:00 ICT` (`2026-11-29T05:00:00.000Z`):
+      - `Measurement` default `3` days → `📅 Estimated Due Date: 02 Dec 2026 (3 days from checkout · Asia/Bangkok)`
+      - Custodian changes input to `5` days → `📅 Estimated Due Date: 04 Dec 2026 (5 days from checkout · Asia/Bangkok)`
+  - Helper text clarifies that **the authoritative persisted `Loan.dueDate` is calculated from the server's actual checkout timestamp (`checkedOutAt`)** at confirmation time rather than the client preview clock.
 - Optional Input: `Checkout Staff Notes` (e.g. "Verified student ID card. Handed over with power cord.").
 - Action Buttons: `"Cancel"` and `"Confirm Physical Checkout"`.
-- Submit Button states: Disables immediately on click and displays `"Processing checkout..."` to prevent duplicate submissions.
+- Submit Button states: Disables immediately on click and displays `"Processing checkout..."` to prevent duplicate submissions, and sends `{ requestId, loanDurationDays, checkoutNotes }`.
 
 ---
 

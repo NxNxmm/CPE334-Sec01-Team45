@@ -3,8 +3,8 @@
 ## CPE Equipment & Hardware Inventory and Borrowing System (EquipFlow)
 
 **Document ID:** `SRS-01`  
-**Version:** `1.1.0`  
-**Status:** Approved
+**Version:** `1.2.1` (Lab 7 Maintenance Revision `#57` / `#58`)  
+**Status:** Approved (Maintained Sprint 1 Revision Proposed)
 **Course:** CPE 334 Software Engineering (Semester 1/2026)  
 **Deliverable:** Project Deliverable 1 — Part A  
 **Due Date:** 15 November 2026 at 23:59 (Aligned with LEB2)  
@@ -38,7 +38,7 @@ This causes critical operational problems:
 | **Anonymous User (Visitor)** | Unauthenticated visitor accessing the web portal. | • View landing/login page.<br>• Authenticate using valid department credentials (login). |
 | **Borrower (Student / Faculty / Researcher)** | Authenticated department member borrowing hardware. | • Browse catalog and check real-time availability.<br>• Submit borrow requests for available items (within quota).<br>• View own active borrow requests and personal loan history.<br>• Cancel own pending requests before checkout (Sprint 2). |
 | **Custodian (Lab Administrator / Technician)** | Authorized laboratory staff managing hardware assets and transactions. | • Maintain equipment catalog (create, edit, retire items - Sprint 2).<br>• Review, approve, and fulfill pending borrow requests.<br>• Record physical checkout (transitioning item from reserved to active loan).<br>• Record direct walk-in checkout (Sprint 2).<br>• Record return of equipment, assess physical condition, and close loans (Sprint 2).<br>• Monitor overdue items and generate inventory audit summaries (Sprint 2 & 3). |
-| **System (Automated Agent)** | Background scheduler and transactional boundary. | • Enforce exclusivity and atomic checkout locks.<br>• Calculate and persist 7-day loan due dates upon checkout.<br>• Evaluate overdue flags and trigger overdue state transitions (Sprint 2).<br>• Maintain append-only audit trail for all state transitions (Sprint 3). |
+| **System (Automated Agent)** | Background scheduler and transactional boundary. | • Enforce exclusivity and atomic checkout locks.<br>• Calculate and persist category-based or custodian-bounded loan due dates upon checkout (`BR-05`).<br>• Evaluate overdue flags and trigger overdue state transitions (Sprint 2).<br>• Maintain append-only audit trail for all state transitions (Sprint 3). |
 
 ---
 
@@ -77,7 +77,7 @@ This causes critical operational problems:
 ### 4.2 Catalog & Inventory Management
 
 * **FR-05 (Catalog Browsing):** The system shall allow Borrowers and Custodians to view the catalog of equipment items via `GET /api/v1/items`, displaying asset tag, name, category, and real-time availability status.
-* **FR-06 (Catalog Item Details):** The system shall allow users to inspect detailed specifications, item serial number, current condition, and borrowing restrictions of an item via `GET /api/v1/items/:id`.
+* **FR-06 (Catalog Item Details):** The system shall allow users to inspect detailed specifications, item serial number, current condition, borrowing restrictions, and applicable category `loanPolicy` (`defaultDays`, `minDays`, `maxDays`) via `GET /api/v1/items` and `GET /api/v1/items/:id`.
 * **FR-07 (Item Creation & Management - Sprint 2):** The system shall allow Custodians to register new physical equipment assets with unique asset tags, serial numbers, and initial condition via `POST /api/v1/custodian/items`.
 * **FR-08 (Item Status Management - Sprint 2):** The system shall allow Custodians to update item statuses (e.g., mark an item `MAINTENANCE` or `RETIRED`) via `PATCH /api/v1/custodian/items/:id/status`.
 
@@ -91,7 +91,7 @@ This causes critical operational problems:
 ### 4.4 Custodian Triage & Checkout Workflow
 
 * **FR-13 (Custodian Request Triage):** The system shall allow Custodians to view all pending borrow requests across all borrowers via `GET /api/v1/custodian/requests`, ordered chronologically.
-* **FR-14 (Record Physical Checkout against Request):** The system shall allow a Custodian to record the physical checkout of an item against a matching pending request via `POST /api/v1/custodian/checkouts`. The operation validates that the item is currently `RESERVED` for this specific request, transitions the item to `CHECKED_OUT`, sets the request to `APPROVED`, creates an active `Loan` record, and automatically calculates and stores a 7-day `dueDate`.
+* **FR-14 (Record Physical Checkout against Request):** The system shall allow a Custodian to record the physical checkout of an item against a matching pending request via `POST /api/v1/custodian/checkouts`. The operation validates that the item is currently `RESERVED` for this specific request, optionally accepts a bounded integer `loanDurationDays` within the asset category's policy (`minDays..maxDays`), transitions the item to `CHECKED_OUT`, sets the request to `APPROVED`, creates an active `Loan` record, and automatically calculates and stores `dueDate = checkedOutAt + loanDurationDays days` (defaulting to category `defaultDays`).
 * **FR-15 (Direct Walk-in Checkout - Sprint 2):** The system shall allow Custodians to execute an immediate checkout for an on-premise borrower for an `AVAILABLE` item without prior web reservation via `POST /api/v1/custodian/checkouts/walk-in`.
 * **FR-16 (Reject Borrow Request - Sprint 2):** The system shall allow Custodians to reject a pending borrow request with a recorded rejection reason via `POST /api/v1/custodian/requests/:id/reject`, reverting the item status to `AVAILABLE`.
 
@@ -121,8 +121,15 @@ This causes critical operational problems:
   * A Borrower may have at most three (3) active items combined ($\text{Active Quota} \le 3$).
   * Any request submission that would cause $\text{Active Quota} > 3$ is rejected immediately with HTTP 400 Bad Request (`EXCEEDS_ACTIVE_QUOTA`).
   * If a borrower submits concurrent requests across different tabs/sessions when already near the limit, requests are evaluated inside a transaction with lock/count verification. The request that causes the count to exceed 3 is aborted and rejected with HTTP 409/400.
-* **BR-05 (Default Loan Duration & Due Date):**
-  * In Sprint 1, every newly created loan record automatically calculates and persists `dueDate = checkedOutAt + 7 days`.
+* **BR-05 (Category-Based Loan Duration Policy & Custodian Bounded Override — Lab 7 Revision `#57`):**
+  * Upon checkout (`POST /api/v1/custodian/checkouts`), the loan duration is governed deterministically by `EquipmentItem.category`:
+    * `Measurement` → `defaultDays = 3`, `minDays = 1`, `maxDays = 5`
+    * `FPGA` → `defaultDays = 5`, `minDays = 1`, `maxDays = 7`
+    * `Microcontrollers` → `defaultDays = 7`, `minDays = 1`, `maxDays = 14`
+    * Unlisted / fallback category → `defaultDays = 7`, `minDays = 1`, `maxDays = 14`
+  * A Custodian may optionally supply an integer `loanDurationDays` within `[minDays, maxDays]`. If omitted or explicit JSON `null`, the system applies the category's `defaultDays`.
+  * Validation follows phased precedence: `401` auth → `403` role guard → Phase 3 pre-lookup shape/lower-bound check (`0`, negative, float, string, boolean → `400 INVALID_LOAN_DURATION`) → Phase 4 lookup (`404 REQUEST_NOT_FOUND`) → Phase 5 state eligibility (`409 CONCURRENT_CHECKOUT_CONFLICT`) → Phase 6 category maximum check (`loanDurationDays > maxDays` → `400 INVALID_LOAN_DURATION` with zero state mutation).
+  * Every newly created loan persists `dueDate = checkedOutAt + loanDurationDays * 86,400,000 ms` using the server's actual checkout timestamp. Pre-existing `ACTIVE` loans retain their originally persisted `dueDate` unchanged (historical data immutability).
   * In Sprint 2, the overdue processing engine evaluates this persisted `dueDate` against current system time to flag overdue loans.
 * **BR-06 (Request Expiration - Sprint 2):** A pending borrow request that is not checked out within forty-eight (48) hours of submission shall automatically expire, setting request status to `EXPIRED` and reverting the item to `AVAILABLE`.
 * **BR-07 (State Machine Immutability - Sprint 2):** Loan state transitions are strictly unidirectional: `PENDING` request $\rightarrow$ `ACTIVE` loan $\rightarrow$ `RETURNED`. A closed or returned loan cannot be reverted to `ACTIVE`.

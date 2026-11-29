@@ -2,8 +2,8 @@
 **EquipFlow Hardware Inventory & Borrowing Endpoints**
 
 **Document ID:** `API-SPEC-SPRINT-01`
-**Version:** `1.0.0`
-**Status:** Approved (Verified `v0.1.0-sprint1`)
+**Version:** `1.1.1` (Lab 7 Maintenance Revision `#57` / `#58`)
+**Status:** Approved (Baseline `v0.1.0-sprint1` / `e661a209`; Accepted Release `0ecf793`; Maintained Sprint 1 Contract Proposed)
 **Target Release:** `v0.1.0-sprint1`
 
 ---
@@ -23,7 +23,7 @@ This document specifies the authoritative REST API contract for EquipFlow Sprint
 * **HTTP Status Code Conventions:**
   * `200 OK`: Request succeeded.
   * `201 Created`: Resource successfully created.
-  * `400 Bad Request`: Payload validation failure or business quota violation (`EXCEEDS_ACTIVE_QUOTA`).
+  * `400 Bad Request`: Payload validation failure (`INVALID_REQUEST_ID`, `INVALID_CHECKOUT_NOTES`, `INVALID_LOAN_DURATION`) or business quota/availability violation (`EXCEEDS_ACTIVE_QUOTA`, `ITEM_NOT_AVAILABLE`).
   * `401 Unauthorized`: Missing, expired, malformed, or revoked token.
   * `403 Forbidden`: Authenticated user lacks required role or is attempting cross-borrower access.
   * `404 Not Found`: Target resource does not exist.
@@ -170,7 +170,7 @@ Invalidates the current session's Bearer token on the server side by persisting 
 ## 3. Equipment Catalog Endpoints
 
 ### 3.1 List Equipment Catalog
-Returns all serialized equipment assets with real-time availability statuses.
+Returns all serialized equipment assets with real-time availability statuses and additive category loan policies (`loanPolicy`).
 
 * **Method:** `GET`
 * **Path:** `/api/v1/items`
@@ -189,7 +189,12 @@ Returns all serialized equipment assets with real-time availability statuses.
       "category": "Measurement",
       "modelNumber": "DS1054Z",
       "condition": "GOOD",
-      "status": "AVAILABLE"
+      "status": "AVAILABLE",
+      "loanPolicy": {
+        "defaultDays": 3,
+        "minDays": 1,
+        "maxDays": 5
+      }
     },
     {
       "id": "itm_cuid002",
@@ -198,7 +203,12 @@ Returns all serialized equipment assets with real-time availability statuses.
       "category": "Microcontrollers",
       "modelNumber": "RPI4-4GB",
       "condition": "GOOD",
-      "status": "CHECKED_OUT"
+      "status": "CHECKED_OUT",
+      "loanPolicy": {
+        "defaultDays": 7,
+        "minDays": 1,
+        "maxDays": 14
+      }
     }
   ],
   "meta": {
@@ -211,7 +221,7 @@ Returns all serialized equipment assets with real-time availability statuses.
 ---
 
 ### 3.2 Get Equipment Item Detail
-Returns complete technical specifications, manufacturer serial number, and physical condition.
+Returns complete technical specifications, manufacturer serial number, physical condition, and category `loanPolicy`.
 
 * **Method:** `GET`
 * **Path:** `/api/v1/items/:id`
@@ -232,7 +242,12 @@ Returns complete technical specifications, manufacturer serial number, and physi
     "description": "50MHz, 4 Channels, 1GSa/s digital storage oscilloscope with probes.",
     "condition": "GOOD",
     "status": "AVAILABLE",
-    "createdAt": "2026-11-01T08:00:00.000Z"
+    "createdAt": "2026-11-01T08:00:00.000Z",
+    "loanPolicy": {
+      "defaultDays": 3,
+      "minDays": 1,
+      "maxDays": 5
+    }
   },
   "meta": {
     "timestamp": "2026-11-12T18:00:00.000Z"
@@ -419,7 +434,12 @@ Retrieves all pending borrow requests across all borrowers, ordered chronologica
           "assetTag": "CPE-OSC-001",
           "name": "Rigol DS1054Z Digital Oscilloscope",
           "category": "Measurement",
-          "status": "RESERVED"
+          "status": "RESERVED",
+          "loanPolicy": {
+            "defaultDays": 3,
+            "minDays": 1,
+            "maxDays": 5
+          }
         }
       }
     ],
@@ -427,7 +447,7 @@ Retrieves all pending borrow requests across all borrowers, ordered chronologica
       {
         "id": "loan_cuid201",
         "checkedOutAt": "2026-11-12T18:40:00.000Z",
-        "dueDate": "2026-11-19T18:40:00.000Z",
+        "dueDate": "2026-11-15T18:40:00.000Z",
         "borrower": { "fullName": "Student Borrower One", "studentOrStaffId": "67070501001" },
         "custodian": { "fullName": "CPE Lab Custodian", "studentOrStaffId": "STAFF-001" },
         "item": { "assetTag": "CPE-OSC-001", "name": "Rigol DS1054Z Digital Oscilloscope" }
@@ -457,7 +477,14 @@ Retrieves all pending borrow requests across all borrowers, ordered chronologica
 ---
 
 ### 5.2 Execute Equipment Checkout
-Records the physical handover of equipment against a pending request. Executed inside an atomic transaction: validates request is `PENDING`, validates item is `RESERVED`, conditionally transitions both records, sets request to `APPROVED`, creates an active `Loan` record, calculates `dueDate = checkedOutAt + 7 days`, and records `custodianId` from the authenticated session.
+Records the physical handover of equipment against a pending request. Executed via strict **7-phase precedence**:
+1. Authenticate caller (`401 UNAUTHENTICATED` / `TOKEN_REVOKED`).
+2. Enforce `CUSTODIAN` role (`403 FORBIDDEN_ROLE`, preceding payload validation).
+3. Validate request-body shape & duration lower bound prior to DB lookup (`requestId` required non-blank string; `checkoutNotes` optional string/null; non-null `loanDurationDays` must be a finite integer `>= 1` — invalid JSON values such as `0`, `-1`, `2.5`, `"3"`, `true` fail immediately with `400 INVALID_LOAN_DURATION` even if `requestId` does not exist or is already checked out).
+4. Load target request and item inside transaction (`404 REQUEST_NOT_FOUND` if absent, including when `loanDurationDays` is a valid positive integer such as `6` or `99`).
+5. Verify eligibility `request.status === PENDING` and `item.status === RESERVED` (`409 CONCURRENT_CHECKOUT_CONFLICT` if already checked out/non-pending, taking precedence over category max when `loanDurationDays` is a valid positive integer).
+6. Resolve `EquipmentItem.category` policy (`Measurement`: default `3` / max `5`; `FPGA`: default `5` / max `7`; `Microcontrollers` & fallback: default `7` / max `14`; min `1`) and reject `loanDurationDays > policy.maxDays` with `400 INVALID_LOAN_DURATION` and zero DB mutation.
+7. Execute atomic conditional updates (`RESERVED -> CHECKED_OUT`, `PENDING -> APPROVED`, race loser receives `409 CONCURRENT_CHECKOUT_CONFLICT`), compute server `checkedOutAt = new Date()`, apply `effectiveDays = loanDurationDays ?? policy.defaultDays` (both omitted and explicit JSON `null` use `policy.defaultDays`), persist `Loan` with `dueDate = checkedOutAt + effectiveDays * 86,400,000 ms` and `custodianId`, and return `201 Created` including `loanDurationDays: effectiveDays`.
 
 * **Method:** `POST`
 * **Path:** `/api/v1/custodian/checkouts`
@@ -468,9 +495,11 @@ Records the physical handover of equipment against a pending request. Executed i
 ```json
 {
   "requestId": "req_cuid101",
-  "checkoutNotes": "Verified student ID card. Handed over with power cord."
+  "loanDurationDays": 5,
+  "checkoutNotes": "Verified student ID card. Extended Measurement loan for senior lab test."
 }
 ```
+* `loanDurationDays` is optional (`undefined` or explicit JSON `null` applies category `defaultDays`). If supplied and non-null, must be an integer within `[1, categoryMaxDays]`.
 
 #### Success Response: `201 Created`
 ```json
@@ -484,8 +513,9 @@ Records the physical handover of equipment against a pending request. Executed i
     "custodianId": "usr_cuid999",
     "status": "ACTIVE",
     "checkedOutAt": "2026-11-12T18:40:00.000Z",
-    "dueDate": "2026-11-19T18:40:00.000Z",
-    "checkoutNotes": "Verified student ID card. Handed over with power cord.",
+    "dueDate": "2026-11-17T18:40:00.000Z",
+    "loanDurationDays": 5,
+    "checkoutNotes": "Verified student ID card. Extended Measurement loan for senior lab test.",
     "item": {
       "assetTag": "CPE-OSC-001",
       "name": "Rigol DS1054Z Digital Oscilloscope",
@@ -499,7 +529,29 @@ Records the physical handover of equipment against a pending request. Executed i
 ```
 
 #### Error Responses
-* `409 Conflict` (Concurrent checkout attempt or item state changed):
+* `400 Bad Request` (Phase 3 non-integer/type/`< 1` duration OR Phase 6 exceeding category `maxDays` on a `PENDING`/`RESERVED` request under `BR-05`):
+  ```json
+  {
+    "success": false,
+    "error": {
+      "code": "INVALID_LOAN_DURATION",
+      "message": "Loan duration for Measurement equipment must be a whole number between 1 and 5 days."
+    },
+    "meta": { "timestamp": "2026-11-12T18:40:00.000Z" }
+  }
+  ```
+* `404 Not Found` (Phase 4 unknown `requestId` when payload passes Phase 3):
+  ```json
+  {
+    "success": false,
+    "error": {
+      "code": "REQUEST_NOT_FOUND",
+      "message": "Borrow request req_missing was not found."
+    },
+    "meta": { "timestamp": "2026-11-12T18:40:00.000Z" }
+  }
+  ```
+* `409 Conflict` (Phase 5 already checked out / non-pending request OR Phase 7 concurrent checkout race):
   ```json
   {
     "success": false,
@@ -510,7 +562,7 @@ Records the physical handover of equipment against a pending request. Executed i
     "meta": { "timestamp": "2026-11-12T18:40:00.000Z" }
   }
   ```
-* `403 Forbidden` (Borrower attempting checkout):
+* `403 Forbidden` (Phase 2 Borrower attempting checkout):
   ```json
   {
     "success": false,

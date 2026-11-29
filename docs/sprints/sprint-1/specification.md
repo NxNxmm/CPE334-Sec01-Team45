@@ -2,8 +2,8 @@
 **EquipFlow Hardware Inventory & Borrowing Vertical Slice**
 
 **Document ID:** `SPEC-SPRINT-01`
-**Version:** `1.0.0`
-**Status:** Approved (Verified `v0.1.0-sprint1`)
+**Version:** `1.1.1` (Lab 7 Maintenance Revision `#57` / `#58`)
+**Status:** Approved (Baseline `v0.1.0-sprint1` / `e661a209`; Accepted Release `0ecf793`; Maintained Sprint 1 Contract Proposed)
 **Target Release:** `v0.1.0-sprint1`
 **Deadline:** 15 November 2026 at 23:59 (LEB2 Assignment Checkpoint)  
 
@@ -11,7 +11,7 @@
 
 ## 1. Sprint Goal
 
-Deliver the complete, working, and verified **Sprint 1 vertical slice** for the Department of Computer Engineering Equipment & Hardware Inventory and Borrowing System (**EquipFlow**). The release must establish the engineering baseline across all three tiers (React/Vite client, Node.js/Express backend, and Prisma/SQLite database), demonstrating secure authentication, role segregation (`BORROWER` vs `CUSTODIAN`), serialized equipment catalog browsing, student borrow request submission, and custodian counter checkout with atomic concurrency conflict protection, 7-day due-date calculation, and reproducible seed data.
+Deliver the complete, working, and verified **Sprint 1 vertical slice** for the Department of Computer Engineering Equipment & Hardware Inventory and Borrowing System (**EquipFlow**). The release must establish the engineering baseline across all three tiers (React/Vite client, Node.js/Express backend, and Prisma/SQLite & PostgreSQL database), demonstrating secure authentication, role segregation (`BORROWER` vs `CUSTODIAN`), serialized equipment catalog browsing with category loan policy visibility, student borrow request submission, and custodian counter checkout with atomic concurrency conflict protection, category-based & custodian-bounded due-date calculation (`BR-05` v2), and reproducible seed data.
 
 ---
 
@@ -21,7 +21,7 @@ The Department of Computer Engineering hardware laboratories maintain high-value
 
 Stakeholders require a modern, dependable, and role-governed platform:
 1. **Students (Borrowers)** need a self-service portal to browse real-time hardware availability, inspect specifications, and submit requests without visiting the counter blindly. Furthermore, student borrowing must be bounded by a fair-usage quota ($\le 3$ active items) and protected by strict privacy boundaries so no student can view or tamper with another student's loan records.
-2. **Lab Technicians (Custodians)** require an authoritative, tamper-resistant triage queue to inspect incoming requests and record the physical handover (checkout). The system must guarantee that an item cannot be checked out to multiple borrowers simultaneously, and that once checked out, the physical asset status is locked and a 7-day return deadline is recorded.
+2. **Lab Technicians (Custodians)** require an authoritative, tamper-resistant triage queue to inspect incoming requests and record the physical handover (checkout). The system must guarantee that an item cannot be checked out to multiple borrowers simultaneously, and that once checked out, the physical asset status is locked and a category-governed (optionally custodian-bounded) return deadline is recorded.
 3. **Department Staff** require strict identity enforcement: users must authenticate securely with hashed passwords, and permissions must be verified on the backend—preventing borrowers from bypassing custodial approval or checking out equipment directly.
 
 ---
@@ -46,8 +46,8 @@ Stakeholders require a modern, dependable, and role-governed platform:
   * Personal history endpoint `GET /api/v1/requests/my` returning owned requests and active loans.
   * Strict cross-user data isolation: Borrower A cannot view or access Borrower B's requests.
 * **Custodian Triage & Exclusive Checkout**:
-  * Custodian queue endpoint `GET /api/v1/custodian/requests` listing all pending requests.
-  * Checkout execution endpoint `POST /api/v1/custodian/checkouts` validating that the item is `RESERVED` for the matching request, transitioning item to `CHECKED_OUT`, creating an active `Loan`, and persisting calculated 7-day `dueDate`.
+  * Custodian queue endpoint `GET /api/v1/custodian/requests` listing all pending requests (including each item's `loanPolicy`).
+  * Checkout execution endpoint `POST /api/v1/custodian/checkouts` validating that the item is `RESERVED` for the matching request, accepting optional bounded integer `loanDurationDays`, transitioning item to `CHECKED_OUT`, creating an active `Loan`, and persisting calculated `dueDate` under `BR-05` v2.
   * Atomic transactional execution (`prisma.$transaction`) guaranteeing conflict rejection (HTTP 409) on duplicate or concurrent checkout attempts.
   * Role restriction: Borrowers forbidden from calling checkout endpoints (HTTP 403).
 * **Testing & Quality Baseline**:
@@ -79,8 +79,8 @@ Stakeholders require a modern, dependable, and role-governed platform:
 - **FR-04**: The system shall enforce server-side access control on all protected endpoints, denying unauthorized role actions with HTTP 403 Forbidden.
 
 ### Equipment Catalog
-- **FR-05**: The system shall allow Borrowers and Custodians to browse the catalog of equipment items via `GET /api/v1/items`, displaying asset tag, name, category, and real-time availability status.
-- **FR-06**: The system shall allow users to inspect detailed equipment specifications, model number, serial number, and physical condition via `GET /api/v1/items/:id`.
+- **FR-05**: The system shall allow Borrowers and Custodians to browse the catalog of equipment items via `GET /api/v1/items`, displaying asset tag, name, category, real-time availability status, and `loanPolicy` (`defaultDays`, `minDays`, `maxDays`).
+- **FR-06**: The system shall allow users to inspect detailed equipment specifications, model number, serial number, physical condition, and category `loanPolicy` via `GET /api/v1/items/:id` and the Catalog Detail Modal.
 
 ### Borrower Workflow & Ownership
 - **FR-09**: The system shall allow an authenticated Borrower to submit a borrow request for any available equipment item via `POST /api/v1/requests`, transitioning the item to `RESERVED` and creating a `PENDING` request.
@@ -88,8 +88,8 @@ Stakeholders require a modern, dependable, and role-governed platform:
 - **FR-11**: The system shall enforce data ownership isolation, restricting Borrowers to viewing only their own requests/loans and forbidding access to other borrowers' records.
 
 ### Custodian Triage & Checkout
-- **FR-13**: The system shall allow Custodians to view all pending borrow requests across all borrowers via `GET /api/v1/custodian/requests`.
-- **FR-14**: The system shall allow a Custodian to record the physical checkout of an item against a matching pending request via `POST /api/v1/custodian/checkouts`, transitioning the item to `CHECKED_OUT`, creating an active `Loan`, and automatically calculating a 7-day `dueDate`.
+- **FR-13**: The system shall allow Custodians to view all pending borrow requests across all borrowers via `GET /api/v1/custodian/requests` (including each item's category `loanPolicy`).
+- **FR-14**: The system shall allow a Custodian to record the physical checkout of an item against a matching pending request via `POST /api/v1/custodian/checkouts`, optionally supplying a bounded integer `loanDurationDays` within the asset category's policy (`1..maxDays`, defaulting to `defaultDays`), transitioning the item to `CHECKED_OUT`, creating an active `Loan`, and persisting `dueDate = checkedOutAt + loanDurationDays days`.
 
 ---
 
@@ -111,19 +111,27 @@ Stakeholders require a modern, dependable, and role-governed platform:
   - The maximum permitted active quota per borrower is three ($\text{Active Quota} \le 3$).
   - Any request submission that would cause $\text{Active Quota} > 3$ must be rejected with HTTP 400 Bad Request (`EXCEEDS_ACTIVE_QUOTA`).
   - Concurrent request submissions from the same borrower are evaluated in a serialized transaction; any request that causes the count to exceed 3 is aborted and rejected with HTTP 400.
-- **BR-05: Default Loan Duration & Due Date**:
-  - Every newly created loan record automatically calculates and persists:  
-    $$\text{dueDate} = \text{checkedOutAt} + 7\text{ days}$$
-  - The calculated due date is immutable during Sprint 1.
+- **BR-05: Category-Based Loan Duration Policy & Custodian Bounded Override (Lab 7 Revision `#57`):**
+  - Default and bounded loan durations are determined by `EquipmentItem.category`:
+    - `Measurement`: `minDays = 1`, `defaultDays = 3`, `maxDays = 5`
+    - `FPGA`: `minDays = 1`, `defaultDays = 5`, `maxDays = 7`
+    - `Microcontrollers`: `minDays = 1`, `defaultDays = 7`, `maxDays = 14`
+    - Fallback (any other category): `minDays = 1`, `defaultDays = 7`, `maxDays = 14`
+  - Custodians may pass an optional integer `loanDurationDays` (`1 <= loanDurationDays <= maxDays`) on `POST /api/v1/custodian/checkouts`; if omitted or explicit JSON `null`, the category's `defaultDays` applies. Invalid values (`0`, negative, float, non-number type, or `> maxDays`) are rejected with HTTP 400 (`INVALID_LOAN_DURATION`) according to the phased checkout precedence below.
+  - Every newly created loan record persists `dueDate = checkedOutAt + loanDurationDays * 86,400,000 ms` computed from the server's actual checkout timestamp.
+  - Pre-existing `ACTIVE` loans retain their persisted `dueDate` unchanged (historical data immutability).
 - **BR-08: Custodian Accountability**:
   - Every checkout record must automatically record the authenticated custodian's user ID as `custodianId`. Client payloads cannot override or omit this attribution.
 
-### Concurrency Invariant & Evaluation Order
-For state mutations (`POST /api/v1/requests`, `POST /api/v1/custodian/checkouts`), the backend enforces the following strict evaluation hierarchy:
-1. `401 Unauthorized`: Missing, invalid, or revoked Bearer token.
-2. `403 Forbidden`: Role restriction (e.g. Borrower attempting custodian checkout).
-3. `400 Bad Request`: Payload validation failure or business quota breach (`EXCEEDS_ACTIVE_QUOTA`).
-4. `409 Conflict`: Concurrency conflict or duplicate checkout attempt on an already transitioned asset (`CONCURRENT_CHECKOUT_CONFLICT`).
+### Concurrency Invariant & Phased Evaluation Order
+For `POST /api/v1/requests`, the backend preserves `401 -> 403 -> 400 -> 409`. For `POST /api/v1/custodian/checkouts`, because `EquipmentItem.category` (and its `maxDays`) is only available after loading the request and item, the backend enforces this strict 7-phase hierarchy:
+1. **Phase 1 — `401 Unauthorized`:** Missing, expired, malformed, or revoked Bearer token (`UNAUTHENTICATED`, `TOKEN_REVOKED`).
+2. **Phase 2 — `403 Forbidden`:** Authenticated caller lacks `CUSTODIAN` role (`FORBIDDEN_ROLE`), taking precedence even if `loanDurationDays` is invalid.
+3. **Phase 3 — `400 Bad Request` (Pre-Lookup Payload Shape & Lower Bound):** `requestId` missing/blank (`INVALID_REQUEST_ID`), non-string non-null `checkoutNotes` (`INVALID_CHECKOUT_NOTES`), or supplied non-null `loanDurationDays` that is not a finite integer `>= 1` (e.g., `0`, `-1`, `2.5`, `"3"`, `true` → `INVALID_LOAN_DURATION`). Because this phase runs prior to DB lookup, a missing or already-checked-out request paired with a Phase 3 invalid duration still returns `400 INVALID_LOAN_DURATION`.
+4. **Phase 4 — `404 Not Found`:** Target `requestId` does not exist (`REQUEST_NOT_FOUND`). Missing request + positive integer `loanDurationDays` (e.g., `6`, `99`) returns `404 REQUEST_NOT_FOUND`.
+5. **Phase 5 — `409 Conflict` (State Eligibility):** Request is not `PENDING` or item is not `RESERVED` (`CONCURRENT_CHECKOUT_CONFLICT`). Already-checked-out / non-pending request + positive integer `loanDurationDays` exceeding category max returns `409 CONCURRENT_CHECKOUT_CONFLICT`.
+6. **Phase 6 — `400 Bad Request` (Category Maximum Policy):** On a confirmed `PENDING`/`RESERVED` asset, supplied `loanDurationDays > policy.maxDays` (`> 5` Measurement, `> 7` FPGA, `> 14` Microcontrollers/fallback) aborts before writes and returns `INVALID_LOAN_DURATION`.
+7. **Phase 7 — Atomic Conditional Transition (`201` or Race `409`):** Conditional `updateMany` claims the item/request and writes `Loan` with `dueDate` derived from authoritative server `checkedOutAt` (losing concurrent race returns `409 CONCURRENT_CHECKOUT_CONFLICT`).
 
 ---
 
@@ -304,7 +312,7 @@ The Sprint 1 vertical slice is marked **Done** when all of the following criteri
    * Borrower logs in $\rightarrow$ browses catalog $\rightarrow$ requests available item (status becomes `RESERVED`).
    * Borrower views pending request in `/my-requests`.
    * Custodian logs in $\rightarrow$ reviews pending request in `/custodian/desk` $\rightarrow$ records checkout.
-   * Item status transitions to `CHECKED_OUT`, active `Loan` record is created, and 7-day `dueDate` is saved.
+   * Item status transitions to `CHECKED_OUT`, active `Loan` record is created, and category-based (or custodian-bounded) `dueDate` is saved per `BR-05`.
 2. **Business Rules Verified**:
    * Requesting an occupied item is rejected with HTTP 400 (`ITEM_NOT_AVAILABLE`).
    * Exceeding quota of 3 active items is rejected with HTTP 400 (`EXCEEDS_ACTIVE_QUOTA`).

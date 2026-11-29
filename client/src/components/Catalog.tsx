@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { formatLoanPolicySummary, getFallbackLoanPolicy, LoanPolicy } from '../utils/loanPolicy.js';
 
 type ItemStatus = 'AVAILABLE' | 'RESERVED' | 'CHECKED_OUT' | 'MAINTENANCE' | 'RETIRED';
 
@@ -13,6 +14,7 @@ interface CatalogItem {
   serialNumber?: string;
   description?: string | null;
   createdAt?: string;
+  loanPolicy?: LoanPolicy;
 }
 
 interface CatalogProps {
@@ -237,7 +239,8 @@ export function Catalog({ token }: CatalogProps) {
                     className="btn btn-details flex-grow-1"
                     onClick={() => void showDetails(item, 'details')}
                   >
-                    View Details<span className="visually-hidden"> for {item.name}</span>
+                    View Details{' '}
+                    <span className="visually-hidden">for {item.name}</span>
                   </button>
                   <button
                     type="button"
@@ -311,6 +314,10 @@ export function Catalog({ token }: CatalogProps) {
                     <div>
                       <dt>Condition</dt>
                       <dd>{selectedItem.condition.replaceAll('_', ' ')}</dd>
+                    </div>
+                    <div>
+                      <dt>Loan policy</dt>
+                      <dd>{formatLoanPolicySummary(selectedItem.loanPolicy ?? getFallbackLoanPolicy(selectedItem.category))}</dd>
                     </div>
                     <div>
                       <dt>Availability</dt>

@@ -1,0 +1,191 @@
+﻿Lab 7 Part B — Verbatim GREEN & Regression Execution Log (PR #63 Review Revision)
+Branch: feat/lab7-br05-category-loan-policy
+Base Commit: db7f10513fb6b8f35c5e9ab8f2cccbfec6212792 (Commit 1 RED baseline: ba7e97361ac751fefcf120fab6900d4895e1a9fa)
+Tested Source Binding: Executed locally against the exact PR #63 review-fix working tree on top of db7f105 committed together with this log and evidence update; modified source/test scope verified via git diff against db7f105:
+client/src/components/CustodianDesk.tsx      | 47 +++++++++++++++++-----------
+ client/src/utils/loanPolicy.ts               | 13 ++++----
+ client/tests/sprint-1/Catalog.test.tsx       | 36 +++++++++++++++++++++
+ client/tests/sprint-1/CustodianDesk.test.tsx | 19 +++++++++--
+ docs/sprints/sprint-1/tests.md               | 13 +++++---
+ server/src/domain/loan-policy.ts             | 12 +++----
+ server/tests/sprint-1/catalog.api.test.ts    | 28 +++++++++++++++++
+ server/tests/sprint-1/checkout.api.test.ts   | 30 ++++++++++++++++++
+ 8 files changed, 161 insertions(+), 37 deletions(-)
+
+Database: PostgreSQL 16 (equipflow_test @ localhost:5433)
+Totals: Backend 49/49 passed (0 failed, 0 skipped) | Client 25/25 passed (0 failed, 0 skipped) | E2E 5/5 passed (0 failed, 0 skipped) | Overall 79/79 passed
+=== BUILD (npm run build) ===
+
+> equipflow-sprint-1@0.1.0 build
+> npm run db:generate && npm run build --workspace client && npm run build --workspace server
+
+
+> equipflow-sprint-1@0.1.0 db:generate
+> prisma generate
+
+node.exe : Loaded Prisma config from prisma.config.ts.
+At line:1 char:1
++ & "C:\Program Files\nodejs/node.exe" "C:\Users\Norawit\AppData\Roamin ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Loaded Prisma c...isma.config.ts.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+
+Prisma config detected, skipping environment variable loading.
+Prisma schema loaded from prisma\schema.prisma
+
+✔ Generated Prisma Client (v6.19.3) to .\node_modules\@prisma\client in 84ms
+
+Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)
+
+Tip: Interested in query caching in just a few lines of code? Try Accelerate today! https://pris.ly/tip-3-accelerate
+
+
+> @equipflow/client@0.1.0 build
+> tsc -b && vite build
+
+[36mvite v7.3.8 [32mbuilding client environment for production...[36m[39m
+transforming...
+[32m✓[39m 33 modules transformed.
+rendering chunks...
+computing gzip size...
+[2mdist/[22m[32mindex.html                 [39m[1m[2m  0.55 kB[22m[1m[22m[2m │ gzip:  0.33 kB[22m
+[2mdist/[22m[35massets/index-CFvp8iut.css  [39m[1m[2m242.10 kB[22m[1m[22m[2m │ gzip: 32.96 kB[22m
+[2mdist/[22m[36massets/index-Y87D9-kP.js   [39m[1m[2m172.71 kB[22m[1m[22m[2m │ gzip: 53.75 kB[22m
+[32m✓ built in 634ms[39m
+
+> @equipflow/server@0.1.0 build
+> tsc -p tsconfig.json
+
+
+
+=== CLIENT TESTS (npm run test:client) ===
+
+> equipflow-sprint-1@0.1.0 test:client
+> npm run test --workspace client
+
+
+> @equipflow/client@0.1.0 test
+> vitest run
+
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.0 [39m[90mC:/Year3/Semester 1/CPE334 Software Engineering/CPE334-Sec01-Team45/client[39m
+
+ [32m✓[39m tests/sprint-1/AppAccessControl.test.tsx [2m([22m[2m3 tests[22m[2m)[22m[32m 295[2mms[22m[39m
+ [32m✓[39m tests/sprint-1/CustodianDesk.test.tsx [2m([22m[2m5 tests[22m[2m)[22m[33m 609[2mms[22m[39m
+ [32m✓[39m tests/sprint-1/MyRequests.test.tsx [2m([22m[2m5 tests[22m[2m)[22m[33m 403[2mms[22m[39m
+ [32m✓[39m tests/sprint-1/Login.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[33m 426[2mms[22m[39m
+ [32m✓[39m tests/sprint-1/Catalog.test.tsx [2m([22m[2m8 tests[22m[2m)[22m[33m 496[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m5 passed[39m[22m[90m (5)[39m
+[2m      Tests [22m [1m[32m25 passed[39m[22m[90m (25)[39m
+[2m   Start at [22m 18:18:56
+[2m   Duration [22m 6.72s[2m (environment 70%, setup 18%, tests 7%, import 3%, transform 1%, worker 1%)[22m
+
+
+
+=== BACKEND TESTS (npm test) ===
+
+> equipflow-sprint-1@0.1.0 test
+> npm run test --workspace server
+
+
+> @equipflow/server@0.1.0 test
+> vitest run
+
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.0 [39m[90mC:/Year3/Semester 1/CPE334 Software Engineering/CPE334-Sec01-Team45/server[39m
+
+node.exe : Loaded Prisma config from prisma.config.ts.
+At line:1 char:1
++ & "C:\Program Files\nodejs/node.exe" "C:\Users\Norawit\AppData\Roamin ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Loaded Prisma c...isma.config.ts.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+
+Prisma config detected, skipping environment variable loading.
+Prisma schema loaded from prisma\schema.prisma
+Datasource "db": PostgreSQL database "equipflow_test", schema "public" at "localhost:5433"
+
+Applying migration `20261112205548_init`
+
+Database reset successful
+
+The following migration(s) have been applied:
+
+migrations/
+  └─ 20261112205548_init/
+    └─ migration.sql
+
+Loaded Prisma config from prisma.config.ts.
+
+Prisma config detected, skipping environment variable loading.
+Running seed command `node --import tsx prisma/seed.ts` ...
+Seeded 3 users and 6 equipment items.
+
+The seed command has been executed.
+ [32m✓[39m tests/sprint-1/health.api.test.ts [2m([22m[2m11 tests[22m[2m)[22m[32m 66[2mms[22m[39m
+ [32m✓[39m tests/sprint-1/catalog.api.test.ts [2m([22m[2m6 tests[22m[2m)[22m[33m 652[2mms[22m[39m
+ [32m✓[39m tests/sprint-1/requests.api.test.ts [2m([22m[2m7 tests[22m[2m)[22m[33m 1080[2mms[22m[39m
+ [32m✓[39m tests/sprint-1/checkout.api.test.ts [2m([22m[2m12 tests[22m[2m)[22m[33m 1225[2mms[22m[39m
+ [32m✓[39m tests/sprint-1/auth.api.test.ts [2m([22m[2m13 tests[22m[2m)[22m[33m 2508[2mms[22m[39m
+   [32m✓[39m Sprint 1 - Authentication & Role Identity (Feature F-01) [2m(13)[22m
+     [32m✓[39m API-01-01: User login with valid email and password [2m(1)[22m
+       [33m[2m✓[22m[39m should return HTTP 200 with signed JWT Bearer token and sanitized user profile[33m 326[2mms[22m[39m
+     [32m✓[39m API-01-07: Two concurrent sessions for same user; logout Session 1 [2m(1)[22m
+       [33m[2m✓[22m[39m should invalidate Session 1 (401) while concurrent Session 2 continues to return 200[33m 465[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m5 passed[39m[22m[90m (5)[39m
+[2m      Tests [22m [1m[32m49 passed[39m[22m[90m (49)[39m
+[2m   Start at [22m 18:19:21
+[2m   Duration [22m 9.14s[2m (tests 69%, import 25%, transform 5%)[22m
+
+
+
+=== E2E TESTS (npm run test:e2e) ===
+
+> equipflow-sprint-1@0.1.0 test:e2e
+> playwright test
+
+node.exe : Loaded Prisma config from prisma.config.ts.
+At line:1 char:1
++ & "C:\Program Files\nodejs/node.exe" "C:\Users\Norawit\AppData\Roamin ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Loaded Prisma c...isma.config.ts.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+
+Prisma config detected, skipping environment variable loading.
+Prisma schema loaded from prisma\schema.prisma
+Datasource "db": PostgreSQL database "equipflow_test", schema "public" at "localhost:5433"
+
+Applying migration `20261112205548_init`
+
+Database reset successful
+
+The following migration(s) have been applied:
+
+migrations/
+  └─ 20261112205548_init/
+    └─ migration.sql
+
+Loaded Prisma config from prisma.config.ts.
+
+Prisma config detected, skipping environment variable loading.
+Running seed command `node --import tsx prisma/seed.ts` ...
+Seeded 3 users and 6 equipment items.
+
+The seed command has been executed.
+
+Running 5 tests using 1 worker
+
+  ok 1 [chromium] › e2e\sprint-1\access-control.spec.ts:12:3 › E2E-01-03: Access Control & Role Segregation (Borrower Forbidden from Custodian Desk) › Enforces 401 on unauthenticated access and 403 FORBIDDEN_ROLE when Borrower attempts Custodian operations (1.5s)
+  ok 2 [chromium] › e2e\sprint-1\domain-journey.spec.ts:86:3 › E2E-01-01: Full Domain Journey (Borrower Request to Custodian Checkout) › E2E-01-01: Borrower logs in, requests Measurement item, Custodian checks out with 3-day default (1.8s)
+  ok 3 [chromium] › e2e\sprint-1\domain-journey.spec.ts:183:3 › E2E-01-01: Full Domain Journey (Borrower Request to Custodian Checkout) › E2E-07-01: Custodian applies bounded 5-day override for Measurement equipment (1.4s)
+  ok 4 [chromium] › e2e\sprint-1\layout-a11y.spec.ts:12:3 › E2E-01-04: Viewport Layout Audit (375px / 768px / 1280px) & Keyboard Focus Rings › Verifies zero horizontal scroll across 375px, 768px, and 1280px viewports and high-contrast focus rings (1.4s)
+  ok 5 [chromium] › e2e\sprint-1\rejection-rules.spec.ts:91:3 › E2E-01-02: Meaningful Business Rule Rejection (Duplicate Booking / Checkout & Quota) › Disables occupied equipment on catalog and surfaces human-readable rejection banner on conflict (591ms)
+
+  5 passed (15.8s)
+
+
