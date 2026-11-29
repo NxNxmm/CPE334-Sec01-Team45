@@ -24,8 +24,8 @@ custodianRouter.get('/requests', requireAuth, requireRole(Role.CUSTODIAN), async
 
 custodianRouter.post('/checkouts', requireAuth, requireRole(Role.CUSTODIAN), async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const { requestId, checkoutNotes } = req.body ?? {};
-    const loan = await CustodianService.checkout(requestId, req.user!.userId, checkoutNotes);
+    const { requestId, checkoutNotes, loanDurationDays } = req.body ?? {};
+    const loan = await CustodianService.checkout(requestId, req.user!.userId, checkoutNotes, loanDurationDays);
     res.status(201).json({
       success: true,
       data: loan,

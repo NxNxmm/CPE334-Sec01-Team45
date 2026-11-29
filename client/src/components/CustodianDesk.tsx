@@ -1,11 +1,12 @@
 import { FormEvent, useEffect, useState } from 'react';
+import { formatDueDateBangkok, getFallbackLoanPolicy, LoanPolicy } from '../utils/loanPolicy.js';
 
 interface DeskRequest {
   id: string;
   requestNote: string | null;
   createdAt: string;
   borrower: { id: string; fullName: string; studentOrStaffId: string; email: string };
-  item: { id: string; assetTag: string; name: string; category: string; status: string };
+  item: { id: string; assetTag: string; name: string; category: string; status: string; loanPolicy?: LoanPolicy };
 }
 
 interface ActiveLoan {
@@ -42,6 +43,7 @@ export function CustodianDesk({ token }: CustodianDeskProps) {
   const [error, setError] = useState<string | null>(null);
   const [refreshVersion, setRefreshVersion] = useState(0);
   const [selectedRequest, setSelectedRequest] = useState<DeskRequest | null>(null);
+  const [loanDurationInput, setLoanDurationInput] = useState('7');
   const [checkoutNotes, setCheckoutNotes] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -68,8 +70,14 @@ export function CustodianDesk({ token }: CustodianDeskProps) {
     return () => { active = false; };
   }, [token, refreshVersion]);
 
+  const activePolicy: LoanPolicy = selectedRequest
+    ? (selectedRequest.item.loanPolicy ?? getFallbackLoanPolicy(selectedRequest.item.category))
+    : { defaultDays: 7, minDays: 1, maxDays: 14 };
+
   const openCheckout = (entry: DeskRequest) => {
+    const policy = entry.item.loanPolicy ?? getFallbackLoanPolicy(entry.item.category);
     setSelectedRequest(entry);
+    setLoanDurationInput(String(policy.defaultDays));
     setCheckoutNotes('');
     setSubmitError(null);
   };
@@ -77,13 +85,27 @@ export function CustodianDesk({ token }: CustodianDeskProps) {
   const confirmCheckout = async (event: FormEvent) => {
     event.preventDefault();
     if (!selectedRequest || isSubmitting) return;
+
+    const trimmedDuration = loanDurationInput.trim();
+    const parsedDuration = Number(trimmedDuration);
+    if (!trimmedDuration || !Number.isInteger(parsedDuration) || parsedDuration < activePolicy.minDays || parsedDuration > activePolicy.maxDays) {
+      setSubmitError(
+        `Loan duration for ${selectedRequest.item.category} equipment must be a whole number between ${activePolicy.minDays} and ${activePolicy.maxDays} days.`
+      );
+      return;
+    }
+
     setIsSubmitting(true);
     setSubmitError(null);
     try {
       const response = await fetch('/api/v1/custodian/checkouts', {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ requestId: selectedRequest.id, checkoutNotes: checkoutNotes.trim() || undefined }),
+        body: JSON.stringify({
+          requestId: selectedRequest.id,
+          loanDurationDays: parsedDuration,
+          checkoutNotes: checkoutNotes.trim() || undefined,
+        }),
       });
       if (!response.ok) throw new Error(await readError(response));
       setSuccessMessage(`Checkout recorded for ${selectedRequest.item.assetTag}.`);
@@ -96,7 +118,10 @@ export function CustodianDesk({ token }: CustodianDeskProps) {
     }
   };
 
-  const scheduledDueDate = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+  const parsedPreviewDays = Number(loanDurationInput.trim());
+  const previewDays =
+    Number.isInteger(parsedPreviewDays) && parsedPreviewDays >= 1 ? parsedPreviewDays : activePolicy.defaultDays;
+  const scheduledDueDate = new Date(Date.now() + previewDays * 24 * 60 * 60 * 1000);
 
   return (
     <section aria-labelledby="custodian-desk-title">
@@ -177,13 +202,40 @@ export function CustodianDesk({ token }: CustodianDeskProps) {
               <h2 id="checkout-modal-title" className="h5 fw-bold mb-0">Confirm Physical Checkout</h2>
               <button type="button" className="btn-modal-close" aria-label="Close checkout" disabled={isSubmitting} onClick={() => setSelectedRequest(null)}>×</button>
             </header>
-            <form onSubmit={confirmCheckout}>
+            <form onSubmit={confirmCheckout} noValidate>
               <div className="catalog-modal-body">
                 <dl className="detail-list mb-3">
                   <div><dt>Borrower</dt><dd>{selectedRequest.borrower.fullName} ({selectedRequest.borrower.studentOrStaffId})</dd></div>
                   <div><dt>Equipment</dt><dd>{selectedRequest.item.assetTag} ({selectedRequest.item.name})</dd></div>
                 </dl>
-                <p className="checkout-due-callout mb-3">📅 Scheduled Due Date: <strong><time dateTime={scheduledDueDate.toISOString()}>{formatDate(scheduledDueDate.toISOString())}</time></strong> (7 days from checkout)</p>
+                <div className="mb-3">
+                  <label htmlFor="loan-duration-days" className="form-label fw-semibold">Loan Duration (Days)</label>
+                  <input
+                    id="loan-duration-days"
+                    type="number"
+                    className="form-control"
+                    min={activePolicy.minDays}
+                    max={activePolicy.maxDays}
+                    step={1}
+                    value={loanDurationInput}
+                    onChange={(event) => {
+                      setLoanDurationInput(event.target.value);
+                      if (submitError) setSubmitError(null);
+                    }}
+                    disabled={isSubmitting}
+                  />
+                  <div className="form-text">
+                    Category policy ({selectedRequest.item.category}): {activePolicy.defaultDays} days default, allowed {activePolicy.minDays}–{activePolicy.maxDays} days.
+                  </div>
+                </div>
+                <div className="checkout-due-callout mb-3">
+                  <div>
+                    📅 Estimated Due Date: <strong><time dateTime={scheduledDueDate.toISOString()}>{formatDueDateBangkok(scheduledDueDate)}</time></strong> ({previewDays} {previewDays === 1 ? 'day' : 'days'} from checkout · Asia/Bangkok)
+                  </div>
+                  <div className="small mt-1">
+                    Authority: the persisted due date uses the server&apos;s actual checkout timestamp upon confirmation.
+                  </div>
+                </div>
                 <label htmlFor="checkout-notes" className="form-label fw-semibold">Checkout Staff Notes <span className="fw-normal">(optional)</span></label>
                 <textarea id="checkout-notes" className="form-control" rows={3} maxLength={500} value={checkoutNotes} onChange={(event) => setCheckoutNotes(event.target.value)} placeholder="e.g. Verified student ID card; handed over with power cord." disabled={isSubmitting} />
                 {submitError && <p className="catalog-alert mt-3 mb-0" role="alert">{submitError}</p>}

@@ -1,0 +1,2328 @@
+﻿Lab 7 Part B — Verbatim RED Execution Log
+Pre-Change Staging SHA: 954b1eb016711fc80f8bfe54b15c134f3079c0d0
+Commit 1 (RED Tests) SHA: ba7e97361ac751fefcf120fab6900d4895e1a9fa
+Branch: feat/lab7-br05-category-loan-policy
+
+=== BACKEND TEST RUN (RED ON PRE-CHANGE CODE) ===
+
+> equipflow-sprint-1@0.1.0 test
+> npm run test --workspace server
+
+
+> @equipflow/server@0.1.0 test
+> vitest run
+
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.0 [39m[90mC:/Year3/Semester 1/CPE334 Software Engineering/CPE334-Sec01-Team45/server[39m
+
+node.exe : Loaded Prisma config from prisma.config.ts.
+At line:1 char:1
++ & "C:\Program Files\nodejs/node.exe" "C:\Users\Norawit\AppData\Roamin ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Loaded Prisma c...isma.config.ts.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+
+Prisma config detected, skipping environment variable loading.
+Prisma schema loaded from prisma\schema.prisma
+Datasource "db": PostgreSQL database "equipflow_test", schema "public" at "localhost:5433"
+
+Applying migration `20261112205548_init`
+
+Database reset successful
+
+The following migration(s) have been applied:
+
+migrations/
+  └─ 20261112205548_init/
+    └─ migration.sql
+
+Loaded Prisma config from prisma.config.ts.
+
+Prisma config detected, skipping environment variable loading.
+Running seed command `node --import tsx prisma/seed.ts` ...
+Seeded 3 users and 6 equipment items.
+
+The seed command has been executed.
+ [32m✓[39m tests/sprint-1/health.api.test.ts [2m([22m[2m11 tests[22m[2m)[22m[32m 59[2mms[22m[39m
+ [31m❯[39m tests/sprint-1/catalog.api.test.ts [2m([22m[2m5 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[33m 604[2mms[22m[39m
+   [31m❯[39m Sprint 1 - Serialized Equipment Catalog (Feature F-02) [2m(5)[22m
+     [32m✓[39m API-01-11: lists serialized catalog entries and current status for authenticated borrowers[32m 12[2mms[22m[39m
+     [32m✓[39m API-01-12: returns complete equipment details to authenticated custodians[32m 7[2mms[22m[39m
+     [32m✓[39m API-01-13: returns ITEM_NOT_FOUND for an unknown item ID[32m 7[2mms[22m[39m
+     [32m✓[39m requires authentication for catalog access[32m 4[2mms[22m[39m
+[31m     [31m×[31m API-07-05: attaches category loanPolicy metadata to catalog list and detail endpoints[39m[32m 13[2mms[22m[39m
+ [31m❯[39m tests/sprint-1/checkout.api.test.ts [2m([22m[2m11 tests[22m[2m | [22m[31m4 failed[39m[2m)[22m[33m 779[2mms[22m[39m
+   [31m❯[39m Sprint 1 - Custodian Checkout (Feature F-04) [2m(11)[22m
+     [32m✓[39m API-01-20: returns pending requests with borrower and item details, plus active loans[32m 29[2mms[22m[39m
+     [32m✓[39m API-01-21..23: checks out a pending request with a seven-day due date and authenticated custodian attribution[32m 57[2mms[22m[39m
+     [32m✓[39m API-01-24: rejects a duplicate checkout with CONCURRENT_CHECKOUT_CONFLICT[32m 33[2mms[22m[39m
+     [32m✓[39m API-01-25: allows only one of two concurrent checkouts for the same request[32m 29[2mms[22m[39m
+     [32m✓[39m API-01-26: forbids borrower checkout attempts[32m 17[2mms[22m[39m
+     [31m❯[39m Lab 7 Maintenance - Category Loan Duration Policy & Bounded Override (BR-05 v2) [2m(6)[22m
+[31m       [31m×[31m API-07-01: applies category default durations for both omitted and explicit JSON null[39m[32m 27[2mms[22m[39m
+[31m       [31m×[31m API-07-02: accepts valid custodian boundary overrides (minDays=1 and category maxDays)[39m[32m 21[2mms[22m[39m
+[31m       [31m×[31m API-07-03: enforces 7-phase invalid duration, 404 lookup, 409 conflict, and category-max rejection with zero DB mutation[39m[32m 25[2mms[22m[39m
+[31m       [31m×[31m API-07-06: attaches category loanPolicy metadata to pending items in GET /api/v1/custodian/requests[39m[32m 31[2mms[22m[39m
+       [32m✓[39m REG-07-01: keeps 401/403 auth & role precedence ahead of payload duration validation[32m 11[2mms[22m[39m
+       [32m✓[39m REG-07-02: leaves pre-existing historical active loans untouched by new category checkouts[32m 29[2mms[22m[39m
+ [32m✓[39m tests/sprint-1/requests.api.test.ts [2m([22m[2m7 tests[22m[2m)[22m[33m 1067[2mms[22m[39m
+ [32m✓[39m tests/sprint-1/auth.api.test.ts [2m([22m[2m13 tests[22m[2m)[22m[33m 2406[2mms[22m[39m
+   [32m✓[39m Sprint 1 - Authentication & Role Identity (Feature F-01) [2m(13)[22m
+     [32m✓[39m API-01-07: Two concurrent sessions for same user; logout Session 1 [2m(1)[22m
+       [33m[2m✓[22m[39m should invalidate Session 1 (401) while concurrent Session 2 continues to return 200[33m 467[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 5 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m tests/sprint-1/catalog.api.test.ts[2m > [22mSprint 1 - Serialized Equipment Catalog 
+(Feature F-02)[2m > [22mAPI-07-05: attaches category loanPolicy metadata to catalog list and detail endpoints
+[31m[1mAssertionError[22m: expected [ { …(7) }, { …(7) }, { …(7) }, …(9) ] to deeply equal ArrayContaining{…}[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- ArrayContaining [[39m
+[32m-   ObjectContaining {[39m
+[31m+ [[39m
+[31m+   {[39m
+[31m+     "assetTag": "CPE-FPG-001",[39m
+[31m+     "category": "FPGA",[39m
+[31m+     "condition": "GOOD",[39m
+[31m+     "id": "seed_item_cpe_fpg_001",[39m
+[31m+     "modelNumber": "DE10-Lite",[39m
+[31m+     "name": "Terasic DE10-Lite FPGA Board",[39m
+[31m+     "status": "AVAILABLE",[39m
+[31m+   },[39m
+[31m+   {[39m
+[31m+     "assetTag": "CPE-LOG-001",[39m
+[31m+     "category": "Measurement",[39m
+[31m+     "condition": "GOOD",[39m
+[31m+     "id": "seed_item_cpe_log_001",[39m
+[31m+     "modelNumber": "Logic 8",[39m
+[31m+     "name": "Saleae Logic 8 USB Analyzer",[39m
+[31m+     "status": "MAINTENANCE",[39m
+[31m+   },[39m
+[31m+   {[39m
+[2m      "assetTag": "CPE-OSC-001",[22m
+[2m      "category": "Measurement",[22m
+[32m-     "loanPolicy": {[39m
+[32m-       "defaultDays": 3,[39m
+[32m-       "maxDays": 5,[39m
+[32m-       "minDays": 1,[39m
+[31m+     "condition": "GOOD",[39m
+[31m+     "id": "seed_item_cpe_osc_001",[39m
+[31m+     "modelNumber": "DS1054Z",[39m
+[31m+     "name": "Rigol DS1054Z Digital Oscilloscope",[39m
+[31m+     "status": "AVAILABLE",[39m
+[2m    },[22m
+[31m+   {[39m
+[31m+     "assetTag": "CPE-OSC-002",[39m
+[31m+     "category": "Measurement",[39m
+[31m+     "condition": "GOOD",[39m
+[31m+     "id": "seed_item_cpe_osc_002",[39m
+[31m+     "modelNumber": "DSOX1204A",[39m
+[31m+     "name": "Keysight InfiniiVision DSOX1204A",[39m
+[31m+     "status": "AVAILABLE",[39m
+[2m    },[22m
+[32m-   ObjectContaining {[39m
+[32m-     "assetTag": "CPE-FPG-001",[39m
+[32m-     "category": "FPGA",[39m
+[32m-     "loanPolicy": {[39m
+[32m-       "defaultDays": 5,[39m
+[32m-       "maxDays": 7,[39m
+[32m-       "minDays": 1,[39m
+[31m+   {[39m
+[31m+     "assetTag": "TEST-CATALOG-001",[39m
+[31m+     "category": "Measurement",[39m
+[31m+     "condition": "FAIR",[39m
+[31m+     "id": "cmx1q3vep0000xiq0ogzdy7xh",[39m
+[31m+     "modelNumber": "TEST-100",[39m
+[31m+     "name": "Catalog Test Oscilloscope",[39m
+[31m+     "status": "AVAILABLE",[39m
+[2m    },[22m
+[31m+   {[39m
+[31m+     "assetTag": "CPE-RPI-001",[39m
+[31m+     "category": "Microcontrollers",[39m
+[31m+     "condition": "GOOD",[39m
+[31m+     "id": "seed_item_cpe_rpi_001",[39m
+[31m+     "modelNumber": "RPI4-4GB",[39m
+[31m+     "name": "Raspberry Pi 4 Model B 4GB",[39m
+[31m+     "status": "AVAILABLE",[39m
+[2m    },[22m
+[32m-   ObjectContaining {[39m
+[32m-     "assetTag": "CPE-RPI-001",[39m
+[31m+   {[39m
+[31m+     "assetTag": "CPE-RPI-002",[39m
+[2m      "category": "Microcontrollers",[22m
+[32m-     "loanPolicy": {[39m
+[32m-       "defaultDays": 7,[39m
+[32m-       "maxDays": 14,[39m
+[32m-       "minDays": 1,[39m
+[31m+     "condition": "GOOD",[39m
+[31m+     "id": "seed_item_cpe_rpi_002",[39m
+[31m+     "modelNumber": "RPI4-8GB",[39m
+[31m+     "name": "Raspberry Pi 4 Model B 8GB",[39m
+[31m+     "status": "CHECKED_OUT",[39m
+[31m+   },[39m
+[31m+   {[39m
+[31m+     "assetTag": "TEST-CHK-DUPLICATE-1795949744048-27914",[39m
+[31m+     "category": "Testing",[39m
+[31m+     "condition": "GOOD",[39m
+[31m+     "id": "cmx1q3ve90009xixsldhg3ble",[39m
+[31m+     "modelNumber": null,[39m
+[31m+     "name": "Checkout Test DUPLICATE",[39m
+[31m+     "status": "CHECKED_OUT",[39m
+[31m+   },[39m
+[31m+   {[39m
+[31m+     "assetTag": "TEST-CHK-QUEUE-1795949743963-c9844",[39m
+[31m+     "category": "Testing",[39m
+[31m+     "condition": "GOOD",[39m
+[31m+     "id": "cmx1q3vbw0001xixsg5iyke54",[39m
+[31m+     "modelNumber": null,[39m
+[31m+     "name": "Checkout Test QUEUE",[39m
+[31m+     "status": "RESERVED",[39m
+[31m+   },[39m
+[31m+   {[39m
+[31m+     "assetTag": "TEST-CHK-RACE-1795949744081-c4766",[39m
+[31m+     "category": "Testing",[39m
+[31m+     "condition": "GOOD",[39m
+[31m+     "id": "cmx1q3vf6000exixsqmkahvpv",[39m
+[31m+     "modelNumber": null,[39m
+[31m+     "name": "Checkout Test RACE",[39m
+[31m+     "status": "CHECKED_OUT",[39m
+[31m+   },[39m
+[31m+   {[39m
+[31m+     "assetTag": "TEST-CHK-SUCCESS-1795949743991-897b1",[39m
+[31m+     "category": "Testing",[39m
+[31m+     "condition": "GOOD",[39m
+[31m+     "id": "cmx1q3vco0004xixssjgv749q",[39m
+[31m+     "modelNumber": null,[39m
+[31m+     "name": "Checkout Test SUCCESS",[39m
+[31m+     "status": "CHECKED_OUT",[39m
+[2m    },[22m
+[31m+   {[39m
+[31m+     "assetTag": "TEST-REQ-AVAIL-744076",[39m
+[31m+     "category": "Testing",[39m
+[31m+     "condition": "GOOD",[39m
+[31m+     "id": "cmx1q3vf00000xiec73km9urd",[39m
+[31m+     "modelNumber": null,[39m
+[31m+     "name": "Test Equipment AVAIL",[39m
+[31m+     "status": "AVAILABLE",[39m
+[2m    },[22m
+[2m  ][22m
+
+[36m [2m❯[22m tests/sprint-1/catalog.api.test.ts:[2m73:36[22m[39m
+    [90m 71|[39m     const listResponse = await request(app).get('/api/v1/items').set('…
+    [90m 72|[39m     
+[34mexpect[39m(listResponse[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m200[39m)[33m;[39m
+    [90m 73|[39m     [34mexpect[39m(listResponse[33m.[39mbody[33m.[39mdata)[33m.[39m[34mtoEqual[39m(
+    [90m   |[39m                                    [31m^[39m
+    [90m 74|[39m       expect[33m.[39m[34marrayContaining[39m([
+    [90m 75|[39m         expect[33m.[39m[34mobjectContaining[39m({
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m tests/sprint-1/checkout.api.test.ts[2m > [22mSprint 1 - Custodian Checkout (Feature 
+F-04)[2m > [22mLab 7 Maintenance - Category Loan Duration Policy & Bounded Override (BR-05 v2)[2m > [22mAPI-07-01: 
+applies category default durations for both omitted and explicit JSON null
+[31m[1mAssertionError[22m: expected undefined to be 3 // Object.is equality[39m
+
+[32m- Expected:[39m
+3
+
+[31m+ Received:[39m
+undefined
+
+[36m [2m❯[22m tests/sprint-1/checkout.api.test.ts:[2m180:55[22m[39m
+    [90m178|[39m         
+[34mexpect[39m(omittedRes[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m201[39m)[33m;[39m
+    [90m179|[39m         if (omittedRes.body?.data?.id) loanIds.push(omittedRes.body.da…
+    [90m180|[39m         expect(omittedRes.body.data.loanDurationDays).toBe(scenario.ex…
+    [90m   |[39m                                                       [31m^[39m
+    [90m181|[39m         const savedOmitted = await prisma.loan.findUnique({ where: { i…
+    [90m182|[39m         [34mexpect[39m(savedOmitted)[33m.[39mnot[33m.[39m[34mtoBeNull[39m()[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m tests/sprint-1/checkout.api.test.ts[2m > [22mSprint 1 - Custodian Checkout (Feature 
+F-04)[2m > [22mLab 7 Maintenance - Category Loan Duration Policy & Bounded Override (BR-05 v2)[2m > [22mAPI-07-02: 
+accepts valid custodian boundary overrides (minDays=1 and category maxDays)
+[31m[1mAssertionError[22m: expected undefined to be 1 // Object.is equality[39m
+
+[32m- Expected:[39m
+1
+
+[31m+ Received:[39m
+undefined
+
+[36m [2m❯[22m tests/sprint-1/checkout.api.test.ts:[2m219:53[22m[39m
+    [90m217|[39m         
+[34mexpect[39m(response[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m201[39m)[33m;[39m
+    [90m218|[39m         if (response.body?.data?.id) loanIds.push(response.body.data.i…
+    [90m219|[39m         [34mexpect[39m(response[33m.[39mbody[33m.[39mdata[33m.[39mloanDurationDays)[33m.[3
+9m[34mtoBe[39m(entry[33m.[39mdays)[33m;[39m
+    [90m   |[39m                                                     [31m^[39m
+    [90m220|[39m         const savedLoan = await prisma.loan.findUnique({ where: { id: …
+    [90m221|[39m         [34mexpect[39m(savedLoan)[33m.[39mnot[33m.[39m[34mtoBeNull[39m()[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m tests/sprint-1/checkout.api.test.ts[2m > [22mSprint 1 - Custodian Checkout (Feature 
+F-04)[2m > [22mLab 7 Maintenance - Category Loan Duration Policy & Bounded Override (BR-05 v2)[2m > [22mAPI-07-03: 
+enforces 7-phase invalid duration, 404 lookup, 409 conflict, and category-max rejection with zero DB mutation
+[31m[1mAssertionError[22m: expected 201 to be 400 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 400[39m
+[31m+ 201[39m
+
+[36m [2m❯[22m tests/sprint-1/checkout.api.test.ts:[2m236:28[22m[39m
+    [90m234|[39m           .send({ requestId: measReq.id, loanDurationDays: badDuration…
+    [90m235|[39m
+    [90m236|[39m         [34mexpect[39m(res[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m400[39m)[33m;[39m
+    [90m   |[39m                            [31m^[39m
+    [90m237|[39m         [34mexpect[39m(res[33m.[39mbody[33m.[39merror[33m.[39mcode)[33m.[39m[34mtoBe[39m
+([32m'INVALID_LOAN_DURATION'[39m)[33m;[39m
+    [90m238|[39m       }
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m tests/sprint-1/checkout.api.test.ts[2m > [22mSprint 1 - Custodian Checkout (Feature 
+F-04)[2m > [22mLab 7 Maintenance - Category Loan Duration Policy & Bounded Override (BR-05 v2)[2m > [22mAPI-07-06: 
+attaches category loanPolicy metadata to pending items in GET /api/v1/custodian/requests
+[31m[1mAssertionError[22m: expected [ { …(10) }, { …(10) }, …(3) ] to deeply equal ArrayContaining{…}[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- ArrayContaining [[39m
+[32m-   ObjectContaining {[39m
+[31m+ [[39m
+[31m+   {[39m
+[31m+     "borrower": {[39m
+[31m+       "email": "checkout-test-1795949743533-525e1@cpe.kmutt.ac.th",[39m
+[31m+       "fullName": "Checkout Test Borrower",[39m
+[31m+       "id": "cmx1q3v1t0000xixsxuexfalg",[39m
+[31m+       "studentOrStaffId": "STU-CHK-1795949743599-aa59f",[39m
+[31m+     },[39m
+[31m+     "borrowerId": "cmx1q3v1t0000xixsxuexfalg",[39m
+[31m+     "createdAt": "2026-11-29T10:55:43.971Z",[39m
+[31m+     "id": "cmx1q3vc20003xixsznndybx8",[39m
+[31m+     "item": {[39m
+[31m+       "assetTag": "TEST-CHK-QUEUE-1795949743963-c9844",[39m
+[31m+       "category": "Testing",[39m
+[31m+       "id": "cmx1q3vbw0001xixsg5iyke54",[39m
+[31m+       "name": "Checkout Test QUEUE",[39m
+[31m+       "status": "RESERVED",[39m
+[31m+     },[39m
+[31m+     "itemId": "cmx1q3vbw0001xixsg5iyke54",[39m
+[31m+     "rejectionReason": null,[39m
+[31m+     "requestNote": "Purpose QUEUE",[39m
+[31m+     "status": "PENDING",[39m
+[31m+     "updatedAt": "2026-11-29T10:55:43.971Z",[39m
+[31m+   },[39m
+[31m+   {[39m
+[31m+     "borrower": {[39m
+[31m+       "email": "borrower@cpe.kmutt.ac.th",[39m
+[31m+       "fullName": "Student Borrower One",[39m
+[31m+       "id": "seed_user_borrower_1",[39m
+[31m+       "studentOrStaffId": "67070501001",[39m
+[31m+     },[39m
+[31m+     "borrowerId": "seed_user_borrower_1",[39m
+[31m+     "createdAt": "2026-11-29T10:55:44.101Z",[39m
+[31m+     "id": "cmx1q3vfp0002xiecs614s6a3",[39m
+[31m+     "item": {[39m
+[31m+       "assetTag": "TEST-REQ-AVAIL-744076",[39m
+[31m+       "category": "Testing",[39m
+[31m+       "id": "cmx1q3vf00000xiec73km9urd",[39m
+[31m+       "name": "Test Equipment AVAIL",[39m
+[31m+       "status": "RESERVED",[39m
+[31m+     },[39m
+[31m+     "itemId": "cmx1q3vf00000xiec73km9urd",[39m
+[31m+     "rejectionReason": null,[39m
+[31m+     "requestNote": "Course project lab work",[39m
+[31m+     "status": "PENDING",[39m
+[31m+     "updatedAt": "2026-11-29T10:55:44.101Z",[39m
+[31m+   },[39m
+[31m+   {[39m
+[31m+     "borrower": {[39m
+[31m+       "email": "checkout-test-1795949743533-525e1@cpe.kmutt.ac.th",[39m
+[31m+       "fullName": "Checkout Test Borrower",[39m
+[31m+       "id": "cmx1q3v1t0000xixsxuexfalg",[39m
+[31m+       "studentOrStaffId": "STU-CHK-1795949743599-aa59f",[39m
+[31m+     },[39m
+[31m+     "borrowerId": "cmx1q3v1t0000xixsxuexfalg",[39m
+[31m+     "createdAt": "2026-11-29T10:55:44.115Z",[39m
+[31m+     "id": "cmx1q3vg3000lxixs7putu1ax",[39m
+[31m+     "item": {[39m
+[31m+       "assetTag": "TEST-CHK-ROLE-1795949744110-aa7b1",[39m
+[31m+       "category": "Testing",[39m
+[31m+       "id": "cmx1q3vfz000jxixsi8yldt23",[39m
+[31m+       "name": "Checkout Test ROLE",[39m
+[31m+       "status": "RESERVED",[39m
+[31m+     },[39m
+[31m+     "itemId": "cmx1q3vfz000jxixsi8yldt23",[39m
+[31m+     "rejectionReason": null,[39m
+[31m+     "requestNote": "Purpose ROLE",[39m
+[31m+     "status": "PENDING",[39m
+[31m+     "updatedAt": "2026-11-29T10:55:44.115Z",[39m
+[31m+   },[39m
+[31m+   {[39m
+[31m+     "borrower": {[39m
+[31m+       "email": "checkout-test-1795949743533-525e1@cpe.kmutt.ac.th",[39m
+[31m+       "fullName": "Checkout Test Borrower",[39m
+[31m+       "id": "cmx1q3v1t0000xixsxuexfalg",[39m
+[31m+       "studentOrStaffId": "STU-CHK-1795949743599-aa59f",[39m
+[31m+     },[39m
+[31m+     "borrowerId": "cmx1q3v1t0000xixsxuexfalg",[39m
+[31m+     "createdAt": "2026-11-29T10:55:44.206Z",[39m
+[2m      "id": "cmx1q3vil0013xixsgul0majl",[22m
+[32m-     "item": ObjectContaining {[39m
+[31m+     "item": {[39m
+[31m+       "assetTag": "TEST-CHK-POL-MEAS-1795949744200-170e2",[39m
+[31m+       "category": "Measurement",[39m
+[2m        "id": "cmx1q3vih0011xixsobrkbhjn",[22m
+[32m-       "loanPolicy": {[39m
+[32m-         "defaultDays": 3,[39m
+[32m-         "maxDays": 5,[39m
+[32m-         "minDays": 1,[39m
+[31m+       "name": "Checkout Test POL-MEAS",[39m
+[31m+       "status": "RESERVED",[39m
+[2m      },[22m
+[31m+     "itemId": "cmx1q3vih0011xixsobrkbhjn",[39m
+[31m+     "rejectionReason": null,[39m
+[31m+     "requestNote": "Purpose POL-MEAS",[39m
+[31m+     "status": "PENDING",[39m
+[31m+     "updatedAt": "2026-11-29T10:55:44.206Z",[39m
+[2m    },[22m
+[31m+   {[39m
+[31m+     "borrower": {[39m
+[31m+       "email": "checkout-test-1795949743533-525e1@cpe.kmutt.ac.th",[39m
+[31m+       "fullName": "Checkout Test Borrower",[39m
+[31m+       "id": "cmx1q3v1t0000xixsxuexfalg",[39m
+[31m+       "studentOrStaffId": "STU-CHK-1795949743599-aa59f",[39m
+[2m      },[22m
+[32m-   ObjectContaining {[39m
+[31m+     "borrowerId": "cmx1q3v1t0000xixsxuexfalg",[39m
+[31m+     "createdAt": "2026-11-29T10:55:44.214Z",[39m
+[2m      "id": "cmx1q3viu0016xixsq6way298",[22m
+[32m-     "item": ObjectContaining {[39m
+[31m+     "item": {[39m
+[31m+       "assetTag": "TEST-CHK-POL-FPGA-1795949744209-00f81",[39m
+[31m+       "category": "FPGA",[39m
+[2m        "id": "cmx1q3viq0014xixs5cu7lgg4",[22m
+[32m-       "loanPolicy": {[39m
+[32m-         "defaultDays": 5,[39m
+[32m-         "maxDays": 7,[39m
+
+[32m-         "minDays": 1,[39m
+[2m Test Files [22m [1m[31m2 failed[39m[22m[2m | [22m[1m[32m3 passed[39m[22m[90m (5)[39m
+[2m      Tests [22m [1m[31m5 failed[39m[22m[2m | [22m[1m[32m42 passed[39m[22m[90m (47)[39m
+[2m   Start at [22m 17:55:37
+[2m   Duration [22m 8.75s[2m (tests 66%, import 26%, transform 8%)[22m
+
+[32m-       },[39m
+[31m+       "name": "Checkout Test POL-FPGA",[39m
+[31m+       "status": "RESERVED",[39m
+[2m      },[22m
+[31m+     "itemId": "cmx1q3viq0014xixs5cu7lgg4",[39m
+[31m+     "rejectionReason": null,[39m
+[31m+     "requestNote": "Purpose POL-FPGA",[39m
+[31m+     "status": "PENDING",[39m
+[31m+     "updatedAt": "2026-11-29T10:55:44.214Z",[39m
+[2m    },[22m
+[2m  ][22m
+
+[36m [2m❯[22m tests/sprint-1/checkout.api.test.ts:[2m331:43[22m[39m
+    [90m329|[39m
+    [90m330|[39m       [34mexpect[39m(response[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m200[39m)[33m;[39m
+    [90m331|[39m       
+[34mexpect[39m(response[33m.[39mbody[33m.[39mdata[33m.[39mrequests)[33m.[39m[34mtoEqual[39m(
+    [90m   |[39m                                           [31m^[39m
+    [90m332|[39m         expect[33m.[39m[34marrayContaining[39m([
+    [90m333|[39m           expect[33m.[39m[34mobjectContaining[39m({
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯[22m[39m
+
+npm error Lifecycle script `test` failed with error:
+npm error code 1
+npm error path C:\Year3\Semester 1\CPE334 Software Engineering\CPE334-Sec01-Team45\server
+npm error workspace @equipflow/server@0.1.0
+npm error location C:\Year3\Semester 1\CPE334 Software Engineering\CPE334-Sec01-Team45\server
+npm error command failed
+npm error command C:\WINDOWS\system32\cmd.exe /d /s /c vitest run
+
+
+=== CLIENT TEST RUN (RED ON PRE-CHANGE CODE) ===
+
+> equipflow-sprint-1@0.1.0 test:client
+> npm run test --workspace client
+
+
+> @equipflow/client@0.1.0 test
+> vitest run
+
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.0 [39m[90mC:/Year3/Semester 1/CPE334 Software Engineering/CPE334-Sec01-Team45/client[39m
+
+ [32m✓[39m tests/sprint-1/AppAccessControl.test.tsx [2m([22m[2m3 tests[22m[2m)[22m[32m 173[2mms[22m[39m
+ [32m✓[39m tests/sprint-1/MyRequests.test.tsx [2m([22m[2m5 tests[22m[2m)[22m[32m 225[2mms[22m[39m
+ [31m❯[39m tests/sprint-1/CustodianDesk.test.tsx [2m([22m[2m5 tests[22m[2m | [22m[31m3 failed[39m[2m)[22m[33m 313[2mms[22m[39m
+   [31m❯[39m Sprint 1 - Custodian Desk UI [2m(5)[22m
+     [32m✓[39m UI-01-08: renders the pending triage queue and active loans monitor[32m 164[2mms[22m[39m
+[31m     [31m×[31m confirms checkout, disables while submitting, and refreshes the queue on success[39m[32m 48[2mms[22m[39m
+[31m     [31m×[31m UI-07-02: pre-fills category default duration, updates concrete Asia/Bangkok date under a fixed clock, and submits override[39m[32m 51[2mms[22m[39m
+[31m     [31m×[31m UI-07-03: validates bounded loan duration client-side and blocks out-of-range submit[39m[32m 35[2mms[22m[39m
+     [32m✓[39m shows role errors returned by the custodian endpoint[32m 12[2mms[22m[39m
+ [31m❯[39m tests/sprint-1/Login.test.tsx [2m([22m[2m4 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[33m 329[2mms[22m[39m
+   [31m❯[39m Sprint 1 - Login UI Component Tests [2m(4)[22m
+     [31m❯[39m UI-01-01: Login form rendering, credentials input & submit [2m(3)[22m
+       [32m✓[39m renders email/password fields, credentials callout, and submit button[32m 122[2mms[22m[39m
+[31m       [31m×[31m renders KMUTT department subtitle and SRS BR-04/BR-05 lending policy note[39m[32m 15[2mms[22m[39m
+       [32m✓[39m shows loading state and disables inputs when submitting[32m 154[2mms[22m[39m
+     [32m✓[39m UI-01-02: Invalid credentials feedback banner display on 401 [2m(1)[22m
+       [32m✓[39m displays dismissible error banner when login API returns 401[32m 35[2mms[22m[39m
+ [31m❯[39m tests/sprint-1/Catalog.test.tsx [2m([22m[2m7 tests[22m[2m | [22m[31m2 failed[39m[2m)[22m[33m 1266[2mms[22m[39m
+   [31m❯[39m Sprint 1 - Equipment Catalog UI [2m(7)[22m
+     [32m✓[39m UI-01-03: renders catalog cards with readable status labels[32m 62[2mms[22m[39m
+[31m     [31m×[31m UI-01-04: opens an accessible detail dialog with serial number and condition[39m[32m 103[2mms[22m[39m
+[31m     [31m×[31m UI-07-01: displays category loan policy inside the detail dialog[39m[33m 1008[2mms[22m[39m
+     [32m✓[39m UI-01-05: disables request button when item is unavailable[32m 16[2mms[22m[39m
+     [32m✓[39m UI-01-06: disables request button when borrower active quota = 3[32m 9[2mms[22m[39m
+     [32m✓[39m submits borrow request with optional purpose notes and updates state[32m 51[2mms[22m[39m
+     [32m✓[39m shows a useful message when the catalog request fails[32m 15[2mms[22m[39m
+node.exe : 
+At line:1 char:1
++ & "C:\Program Files\nodejs/node.exe" "C:\Users\Norawit\AppData\Roamin ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 6 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m tests/sprint-1/Catalog.test.tsx[2m > [22mSprint 1 - Equipment Catalog UI[2m > 
+[22mUI-01-04: opens an accessible detail dialog with serial number and condition
+[31m[1mTestingLibraryElementError[22m: Unable to find an element with the text: /3 days default \(1–5 days max\)/i. 
+This could be because the text is broken up by multiple elements. In this case, you can provide a function for your 
+text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<section[31m
+  [33maria-labelledby[31m=[32m"equipment-detail-title"[31m
+  [33maria-modal[31m=[32m"true"[31m
+  [33mclass[31m=[32m"catalog-modal"[31m
+  [33mrole[31m=[32m"dialog"[31m
+[36m>[31m
+  [36m<header[31m
+    [33mclass[31m=[32m"catalog-modal-header"[31m
+  [36m>[31m
+    [36m<div>[31m
+      [36m<p[31m
+        [33mclass[31m=[32m"small modal-asset-tag mb-1"[31m
+      [36m>[31m
+        [0mCPE-OSC-001[0m
+      [36m</p>[31m
+      [36m<h2[31m
+        [33mclass[31m=[32m"h5 fw-bold mb-0"[31m
+        [33mid[31m=[32m"equipment-detail-title"[31m
+      [36m>[31m
+        [0mRigol Oscilloscope[0m
+      [36m</h2>[31m
+    [36m</div>[31m
+    [36m<button[31m
+      [33maria-label[31m=[32m"Close details"[31m
+      [33mclass[31m=[32m"btn-modal-close"[31m
+      [33mtype[31m=[32m"button"[31m
+    [36m>[31m
+      [0m×[0m
+    [36m</button>[31m
+  [36m</header>[31m
+  [36m<div[31m
+    [33mclass[31m=[32m"catalog-modal-body"[31m
+  [36m>[31m
+    [36m<p>[31m
+      [0mFour-channel digital oscilloscope.[0m
+    [36m</p>[31m
+    [36m<dl[31m
+      [33mclass[31m=[32m"detail-list mb-3"[31m
+    [36m>[31m
+      [36m<div>[31m
+        [36m<dt>[31m
+          [0mCategory[0m
+        [36m</dt>[31m
+        [36m<dd>[31m
+          [0mMeasurement[0m
+        [36m</dd>[31m
+      [36m</div>[31m
+      [36m<div>[31m
+        [36m<dt>[31m
+          [0mModel[0m
+        [36m</dt>[31m
+        [36m<dd>[31m
+          [0mDS1054Z[0m
+        [36m</dd>[31m
+      [36m</div>[31m
+      [36m<div>[31m
+        [36m<dt>[31m
+          [0mSerial number[0m
+        [36m</dt>[31m
+        [36m<dd>[31m
+          [0mRIGOL-123[0m
+        [36m</dd>[31m
+      [36m</div>[31m
+      [36m<div>[31m
+        [36m<dt>[31m
+          [0mCondition[0m
+        [36m</dt>[31m
+        [36m<dd>[31m
+          [0mGOOD[0m
+        [36m</dd>[31m
+      [36m</div>[31m
+      [36m<div>[31m
+        [36m<dt>[31m
+          [0mAvailability[0m
+        [36m</dt>[31m
+        [36m<dd>[31m
+          [36m<span[31m
+            [33mclass[31m=[32m"status-badge status-available"[31m
+          [36m>[31m
+            [0mAVAILABLE[0m
+          [36m</span>[31m
+        [36m</dd>[31m
+      [36m</div>[31m
+    [36m</dl>[31m
+  [36m</div>[31m
+  [36m<footer[31m
+    [33mclass[31m=[32m"catalog-modal-footer"[31m
+  [36m>[31m
+    [36m<button[31m
+      [33mclass[31m=[32m"btn btn-primary"[31m
+      [33mtype[31m=[32m"button"[31m
+    [36m>[31m
+      [0mClose[0m
+    [36m</button>[31m
+  [36m</footer>[31m
+[36m</section>[31m[39m
+[90m [2m❯[22m Object.getElementError ../node_modules/@testing-library/dom/dist/config.js:[2m37:19[22m[39m
+[90m [2m❯[22m ../node_modules/@testing-library/dom/dist/query-helpers.js:[2m76:38[22m[39m
+[90m [2m❯[22m ../node_modules/@testing-library/dom/dist/query-helpers.js:[2m52:17[22m[39m
+[90m [2m❯[22m ../node_modules/@testing-library/dom/dist/query-helpers.js:[2m95:19[22m[39m
+[36m [2m❯[22m tests/sprint-1/Catalog.test.tsx:[2m89:47[22m[39m
+    [90m 87|[39m     expect(screen.getByText('Four-channel digital oscilloscope.')).toB…
+    [90m 88|[39m     expect(within(screen.getByRole('dialog')).getByText('GOOD')).toBeI…
+    [90m 89|[39m     expect(within(screen.getByRole('dialog')).getByText(/3 days defaul…
+    [90m   |[39m                                               [31m^[39m
+    [90m 90|[39m     expect(screen.queryByRole('button', { name: /confirm request/i }))…
+    [90m 91|[39m   })[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m tests/sprint-1/Catalog.test.tsx[2m > [22mSprint 1 - Equipment Catalog UI[2m > 
+[22mUI-07-01: displays category loan policy inside the detail dialog
+[31m[1mTestingLibraryElementError[22m[39m: Unable to find role="button" and name `/view details for raspberry pi/i`
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-labelledby[39m=[32m"catalog-title"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"catalog-heading"[39m
+        [36m>[39m
+          [36m<p[39m
+            [33mclass[39m=[32m"eyebrow mb-2"[39m
+          [36m>[39m
+            [0mEQUIPFLOW INVENTORY[0m
+          [36m</p>[39m
+          [36m<h1[39m
+            [33mclass[39m=[32m"h2 fw-bold mb-2"[39m
+            [33mid[39m=[32m"catalog-title"[39m
+          [36m>[39m
+            [0mDepartment Equipment Catalog[0m
+          [36m</h1>[39m
+          [36m<p[39m
+            [33mclass[39m=[32m"mb-0 catalog-muted"[39m
+          [36m>[39m
+            [0mBrowse equipment, specifications, and current availability.[0m
+          [36m</p>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"d-flex align-items-center"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"badge"[39m
+            [33mstyle[39m=[32m"background-color: var(--color-matcha-green); color: var(--color-deep-ocean); 
+font-size: 0.95rem; font-weight: 700; padding: 0.5rem 0.85rem; border-radius: 8px;"[39m
+          [36m>[39m
+            [0m📋 My Active Items: [0m
+            [36m<strong>[39m
+              [0m0[0m
+              [0m / 3[0m
+            [36m</strong>[39m
+          [36m</span>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"catalog-grid"[39m
+      [36m>[39m
+        [36m<article[39m
+          [33mclass[39m=[32m"equipment-card"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"equipment-card-header"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"asset-tag"[39m
+            [36m>[39m
+              [0mCPE-OSC-001[0m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"status-badge status-available"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33maria-hidden[39m=[32m"true"[39m
+              [36m>[39m
+                [0m●[0m
+              [36m</span>[39m
+              [0mAVAILABLE[0m
+            [36m</span>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"equipment-card-body"[39m
+          [36m>[39m
+            [36m<h2[39m
+              [33mclass[39m=[32m"h5 fw-bold"[39m
+            [36m>[39m
+              [0mRigol Oscilloscope[0m
+            [36m</h2>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"catalog-muted mb-3"[39m
+            [36m>[39m
+              [0mMeasurement[0m
+            [36m</p>[39m
+            [36m<dl[39m
+              [33mclass[39m=[32m"equipment-summary mb-0"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<dt>[39m
+                  [0mModel[0m
+                [36m</dt>[39m
+                [36m<dd>[39m
+                  [0mDS1054Z[0m
+                [36m</dd>[39m
+              [36m</div>[39m
+              [36m<div>[39m
+                [36m<dt>[39m
+                  [0mCondition[0m
+                [36m</dt>[39m
+                [36m<dd>[39m
+                  [0mGOOD[0m
+                [36m</dd>[39m
+              [36m</div>[39m
+            [36m</dl>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"equipment-card-footer d-flex gap-2"[39m
+          [36m>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"btn btn-details flex-grow-1"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [0mView Details[0m
+              [36m<span[39m
+                [33mclass[39m=[32m"visually-hidden"[39m
+              [36m>[39m
+                [0m for [0m
+                [0mRigol Oscilloscope[0m
+              [36m</span>[39m
+            [36m</button>[39m
+            [36m<button[39m
+              [33maria-label[39m=[32m"Request to borrow Rigol Oscilloscope"[39m
+              [33mclass[39m=[32m"btn flex-grow-1 btn-primary"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [0mRequest to Borrow[0m
+            [36m</button>[39m
+          [36m</div>[39m
+        [36m</article>[39m
+        [36m<article[39m
+          [33mclass[39m=[32m"equipment-card"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"equipment-card-header"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"asset-tag"[39m
+            [36m>[39m
+              [0mCPE-RPI-002[0m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"status-badge status-checked_out"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33maria-hidden[39m=[32m"true"[39m
+              [36m>[39m
+                [0m●[0m
+              [36m</span>[39m
+              [0mCHECKED OUT[0m
+            [36m</span>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"equipment-card-body"[39m
+          [36m>[39m
+            [36m<h2[39m
+              [33mclass[39m=[32m"h5 fw-bold"[39m
+            [36m>[39m
+              [0mRaspberry Pi[0m
+            [36m</h2>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"catalog-muted mb-3"[39m
+            [36m>[39m
+              [0mMicrocontrollers[0m
+            [36m</p>[39m
+            [36m<dl[39m
+              [33mclass[39m=[32m"equipment-summary mb-0"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<dt>[39m
+                  [0mModel[0m
+                [36m</dt>[39m
+                [36m<dd>[39m
+                  [0m4B[0m
+                [36m</dd>[39m
+              [36m</div>[39m
+              [36m<div>[39m
+                [36m<dt>[39m
+                  [0mCondition[0m
+                [36m</dt>[39m
+                [36m<dd>[39m
+                  [0mEXCELLENT[0m
+                [36m</dd>[39m
+              [36m</div>[39m
+            [36m</dl>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"equipment-card-footer d-flex gap-2"[39m
+          [36m>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"btn btn-details flex-grow-1"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [0mView Details[0m
+              [36m<span[39m
+                [33mclass[39m=[32m"visually-hidden"[39m
+              [36m>[39m
+                [0m for [0m
+                [0mRaspberry Pi[0m
+              [36m</span>[39m
+            [36m</button>[39m
+            [36m<button[39m
+              [33maria-label[39m=[32m"Request to borrow Raspberry Pi"[39m
+              [33mclass[39m=[32m"btn flex-grow-1 btn-request-disabled"[39m
+              [33mdisabled[39m=[32m""[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [0mChecked Out[0m
+            [36m</button>[39m
+          [36m</div>[39m
+        [36m</article>[39m
+      [36m</div>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-labelledby[39m=[32m"catalog-title"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"catalog-heading"[39m
+        [36m>[39m
+          [36m<p[39m
+            [33mclass[39m=[32m"eyebrow mb-2"[39m
+          [36m>[39m
+            [0mEQUIPFLOW INVENTORY[0m
+          [36m</p>[39m
+          [36m<h1[39m
+            [33mclass[39m=[32m"h2 fw-bold mb-2"[39m
+            [33mid[39m=[32m"catalog-title"[39m
+          [36m>[39m
+            [0mDepartment Equipment Catalog[0m
+          [36m</h1>[39m
+          [36m<p[39m
+            [33mclass[39m=[32m"mb-0 catalog-muted"[39m
+          [36m>[39m
+            [0mBrowse equipment, specifications, and current availability.[0m
+          [36m</p>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"d-flex align-items-center"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"badge"[39m
+            [33mstyle[39m=[32m"background-color: var(--color-matcha-green); color: var(--color-deep-ocean); 
+font-size: 0.95rem; font-weight: 700; padding: 0.5rem 0.85rem; border-radius: 8px;"[39m
+          [36m>[39m
+            [0m📋 My Active Items: [0m
+            [36m<strong>[39m
+              [0m0[0m
+              [0m / 3[0m
+            [36m</strong>[39m
+          [36m</span>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"catalog-grid"[39m
+      [36m>[39m
+        [36m<article[39m
+          [33mclass[39m=[32m"equipment-card"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"equipment-card-header"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"asset-tag"[39m
+            [36m>[39m
+              [0mCPE-OSC-001[0m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"status-badge status-available"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33maria-hidden[39m=[32m"true"[39m
+              [36m>[39m
+                [0m●[0m
+              [36m</span>[39m
+              [0mAVAILABLE[0m
+            [36m</span>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"equipment-card-body"[39m
+          [36m>[39m
+            [36m<h2[39m
+              [33mclass[39m=[32m"h5 fw-bold"[39m
+            [36m>[39m
+              [0mRigol Oscilloscope[0m
+            [36m</h2>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"catalog-muted mb-3"[39m
+            [36m>[39m
+              [0mMeasurement[0m
+            [36m</p>[39m
+            [36m<dl[39m
+              [33mclass[39m=[32m"equipment-summary mb-0"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<dt>[39m
+                  [0mModel[0m
+                [36m</dt>[39m
+                [36m<dd>[39m
+                  [0mDS1054Z[0m
+                [36m</dd>[39m
+              [36m</div>[39m
+              [36m<div>[39m
+                [36m<dt>[39m
+                  [0mCondition[0m
+                [36m</dt>[39m
+                [36m<dd>[39m
+                  [0mGOOD[0m
+                [36m</dd>[39m
+              [36m</div>[39m
+            [36m</dl>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"equipment-card-footer d-flex gap-2"[39m
+          [36m>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"btn btn-details flex-grow-1"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [0mView Details[0m
+              [36m<span[39m
+                [33mclass[39m=[32m"visually-hidden"[39m
+              [36m>[39m
+                [0m for [0m
+                [0mRigol Oscilloscope[0m
+              [36m</span>[39m
+            [36m</button>[39m
+            [36m<button[39m
+              [33maria-label[39m=[32m"Request to borrow Rigol Oscilloscope"[39m
+              [33mclass[39m=[32m"btn flex-grow-1 btn-primary"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [0mRequest to Borrow[0m
+            [36m</button>[39m
+          [36m</div>[39m
+        [36m</article>[39m
+        [36m<article[39m
+          [33mclass[39m=[32m"equipment-card"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"equipment-card-header"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"asset-tag"[39m
+            [36m>[39m
+              [0mCPE-RPI-002[0m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"status-badge status-checked_out"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33maria-hidden[39m=[32m"true"[39m
+              [36m>[39m
+                [0m●[0m
+              [36m</span>[39m
+              [0mCHECKED OUT[0m
+            [36m</span>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"equipment-card-body"[39m
+          [36m>[39m
+            [36m<h2[39m
+              [33mclass[39m=[32m"h5 fw-bold"[39m
+            [36m>[39m
+              [0mRaspberry Pi[0m
+            [36m</h2>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"catalog-muted mb-3"[39m
+            [36m>[39m
+              [0mMicrocontrollers[0m
+            [36m</p>[39m
+            [36m<dl[39m
+              [33mclass[39m=[32m"equipment-summary mb-0"[39m
+            [36m>[39m
+              [36m<div>[39m
+                [36m<dt>[39m
+                  [0mModel[0m
+                [36m</dt>[39m
+                [36m<dd>[39m
+                  [0m4B[0m
+                [36m</dd>[39m
+              [36m</div>[39m
+              [36m<div>[39m
+                [36m<dt>[39m
+                  [0mCondition[0m
+                [36m</dt>[39m
+                [36m<dd>[39m
+                  [0mEXCELLENT[0m
+                [36m</dd>[39m
+              [36m</div>[39m
+            [36m</dl>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"equipment-card-footer d-flex gap-2"[39m
+          [36m>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"btn btn-details flex-grow-1"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [0mView Details[0m
+              [36m<span[39m
+                [33mclass[39m=[32m"visually-hidden"[39m
+              [36m>[39m
+                [0m for [0m
+                [0mRaspberry Pi[0m
+              [36m</span>[39m
+            [36m</button>[39m
+            [36m<button[39m
+              [33maria-label[39m=[32m"Request to borrow Raspberry Pi"[39m
+              [33mclass[39m=[32m"btn flex-grow-1 btn-request-disabled"[39m
+              [33mdisabled[39m=[32m""[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [0mChecked Out[0m
+            [36m</button>[39m
+          [36m</div>[39m
+        [36m</article>[39m
+      [36m</div>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+[90m [2m❯[22m waitForWrapper ../node_modules/@testing-library/dom/dist/wait-for.js:[2m163:27[22m[39m
+[90m [2m❯[22m ../node_modules/@testing-library/dom/dist/query-helpers.js:[2m86:33[22m[39m
+[36m [2m❯[22m tests/sprint-1/Catalog.test.tsx:[2m117:34[22m[39m
+    [90m115|[39m
+    [90m116|[39m     [34mrender[39m([33m<[39m[33mCatalog[39m [33mtoken[39m[33m=[39m[32m"valid-token"[39m 
+[33m/[39m[33m>[39m)[33m;[39m
+    [90m117|[39m     fireEvent.click(await screen.findByRole('button', { name: /view de…
+    [90m   |[39m                                  [31m^[39m
+    [90m118|[39m
+    [90m119|[39m     const dialog = await screen.findByRole('dialog', { name: /raspberr…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m tests/sprint-1/CustodianDesk.test.tsx[2m > [22mSprint 1 - Custodian Desk UI[2m > 
+[22mconfirms checkout, disables while submitting, and refreshes the queue on success
+[31m[1mTestingLibraryElementError[22m[39m: Unable to find an element with the text: /estimated due date/i. This 
+could be because the text is broken up by multiple elements. In this case, you can provide a function for your text 
+matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-labelledby[39m=[32m"custodian-desk-title"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4"[39m
+      [36m>[39m
+        [36m<div>[39m
+          [36m<p[39m
+            [33mclass[39m=[32m"eyebrow mb-2"[39m
+          [36m>[39m
+            [0mCUSTODIAN PORTAL[0m
+          [36m</p>[39m
+          [36m<h1[39m
+            [33mclass[39m=[32m"h2 fw-bold mb-2"[39m
+            [33mid[39m=[32m"custodian-desk-title"[39m
+          [36m>[39m
+            [0mCustodian Triage & Checkout Desk[0m
+          [36m</h1>[39m
+          [36m<p[39m
+            [33mclass[39m=[32m"catalog-muted mb-0"[39m
+          [36m>[39m
+            [0mReview student requests, verify physical custody, and record checkouts.[0m
+          [36m</p>[39m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"btn btn-details"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0m↻ Refresh Queue[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<section[39m
+        [33maria-labelledby[39m=[32m"triage-queue-title"[39m
+        [33mclass[39m=[32m"mb-5"[39m
+      [36m>[39m
+        [36m<h2[39m
+          [33mclass[39m=[32m"h5 fw-bold mb-3"[39m
+          [33mid[39m=[32m"triage-queue-title"[39m
+        [36m>[39m
+          [0mPending Requests ([0m
+          [0m1[0m
+          [0m)[0m
+        [36m</h2>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"table-responsive table-equipflow"[39m
+        [36m>[39m
+          [36m<table[39m
+            [33mclass[39m=[32m"table align-middle mb-0"[39m
+          [36m>[39m
+            [36m<thead>[39m
+              [36m<tr>[39m
+                [36m<th[39m
+                  [33mscope[39m=[32m"col"[39m
+                [36m>[39m
+                  [0mRequested Time[0m
+                [36m</th>[39m
+                [36m<th[39m
+                  [33mscope[39m=[32m"col"[39m
+                [36m>[39m
+                  [0mStudent Name[0m
+                [36m</th>[39m
+                [36m<th[39m
+                  [33mscope[39m=[32m"col"[39m
+                [36m>[39m
+                  [0mStudent ID[0m
+                [36m</th>[39m
+                [36m<th[39m
+                  [33mscope[39m=[32m"col"[39m
+                [36m>[39m
+                  [0mAsset Tag[0m
+                [36m</th>[39m
+                [36m<th[39m
+                  [33mscope[39m=[32m"col"[39m
+                [36m>[39m
+                  [0mEquipment Name[0m
+                [36m</th>[39m
+                [36m<th[39m
+                  [33mscope[39m=[32m"col"[39m
+                [36m>[39m
+                  [0mNotes[0m
+                [36m</th>[39m
+                [36m<th[39m
+                  [33mscope[39m=[32m"col"[39m
+                [36m>[39m
+                  [0mAction[0m
+                [36m</th>[39m
+              [36m</tr>[39m
+            [36m</thead>[39m
+            [36m<tbody>[39m
+              [36m<tr>[39m
+                [36m<td>[39m
+                  [36m<time[39m
+                    [33mdatetime[39m=[32m"2026-11-12T10:00:00.000Z"[39m
+                  [36m>[39m
+                    [0m12 Nov 2026[0m
+                  [36m</time>[39m
+                [36m</td>[39m
+                [36m<td>[39m
+                  [0mStudent Borrower One[0m
+                [36m</td>[39m
+                [36m<td>[39m
+                  [36m<code[39m
+                    [33mclass[39m=[32m"student-id-badge"[39m
+                  [36m>[39m
+                    [0m67070501001[0m
+                  [36m</code>[39m
+                [36m</td>[39m
+                [36m<td[39m
+                  [33mclass[39m=[32m"fw-bold"[39m
+                [36m>[39m
+                  [0mCPE-OSC-001[0m
+                [36m</td>[39m
+                [36m<td>[39m
+                  [0mRigol DS1054Z Oscilloscope[0m
+                [36m</td>[39m
+                [36m<td>[39m
+                  [0mCPE334 lab demonstration[0m
+                [36m</td>[39m
+                [36m<td>[39m
+                  [36m<button[39m
+                    [33mclass[39m=[32m"btn btn-primary text-nowrap"[39m
+                    [33mtype[39m=[32m"button"[39m
+                  [36m>[39m
+                    [0mApprove & Checkout[0m
+                  [36m</button>[39m
+                [36m</td>[39m
+              [36m</tr>[39m
+            [36m</tbody>[39m
+          [36m</table>[39m
+        [36m</div>[39m
+      [36m</section>[39m
+      [36m<section[39m
+        [33maria-labelledby[39m=[32m"department-active-loans-title"[39m
+      [36m>[39m
+        [36m<h2[39m
+          [33mclass[39m=[32m"h5 fw-bold mb-3"[39m
+          [33mid[39m=[32m"department-active-loans-title"[39m
+        [36m>[39m
+          [0mActive Loans Monitor ([0m
+          [0m1[0m
+          [0m)[0m
+        [36m</h2>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"table-responsive table-equipflow"[39m
+        [36m>[39m
+          [36m<table[39m
+            [33mclass[39m=[32m"table align-middle mb-0"[39m
+          [36m>[39m
+            [36m<thead>[39m
+              [36m<tr>[39m
+                [36m<th[39m
+                  [33mscope[39m=[32m"col"[39m
+                [36m>[39m
+                  [0mAsset Tag[0m
+                [36m</th>[39m
+                [36m<th[39m
+                  [33mscope[39m=[32m"col"[39m
+                [36m>[39m
+                  [0mEquipment Name[0m
+                [36m</th>[39m
+                [36m<th[39m
+                  [33mscope[39m=[32m"col"[39m
+                [36m>[39m
+                  [0mBorrower Name[0m
+                [36m</th>[39m
+                [36m<th[39m
+                  [33mscope[39m=[32m"col"[39m
+                [36m>[39m
+                  [0mChecked Out At[0m
+                [36m</th>[39m
+                [36m<th[39m
+                  [33mscope[39m=[32m"col"[39m
+                [36m>[39m
+                  [0mDue Date[0m
+                [36m</th>[39m
+                [36m<th[39m
+                  [33mscope[39m=[32m"col"[39m
+                [36m>[39m
+                  [0mAccountable Custodian[0m
+                [36m</th>[39m
+              [36m</tr>[39m
+            [36m</thead>[39m
+            [36m<tbody>[39m
+              [36m<tr>[39m
+                [36m<td[39m
+                  [33mclass[39m=[32m"fw-bold"[39m
+                [36m>[39m
+                  [0mCPE-RPI-002[0m
+                [36m</td>[39m
+                [36m<td>[39m
+                  [0mRaspberry Pi 4 Model B 8GB[0m
+                [36m</td>[39m
+                [36m<td>[39m
+                  [0mStudent Borrower Two[0m
+                [36m</td>[39m
+                [36m<td>[39m
+                  [36m<time[39m
+                    [33mdatetime[39m=[32m"2026-11-10T09:00:00.000Z"[39m
+                  [36m>[39m
+                    [0m10 Nov 2026[0m
+                  [36m</time>[39m
+                [36m</td>[39m
+                [36m<td[39m
+                  [33mclass[39m=[32m"fw-bold"[39m
+                [36m>[39m
+                  [36m<time[39m
+                    [33mdatetime[39m=[32m"2026-11-17T09:00:00.000Z"[39m
+                  [36m>[39m
+                    [0m17 Nov 2026[0m
+                  [36m</time>[39m
+                [36m</td>[39m
+                [36m<td>[39m
+                  [0mCPE Lab Custodian[0m
+                [36m</td>[39m
+              [36m</tr>[39m
+            [36m</tbody>[39m
+          [36m</table>[39m
+        [36m</div>[39m
+      [36m</section>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"catalog-modal-backdrop"[39m
+      [36m>[39m
+        [36m<section[39m
+          [33maria-labelledby[39m=[32m"checkout-modal-title"[39m
+          [33maria-modal[39m=[32m"true"[39m
+          [33mclass[39m=[32m"catalog-modal"[39m
+          [33mrole[39m=[32m"dialog"[39m
+        [36m>[39m
+          [36m<header[39m
+            [33mclass[39m=[32m"catalog-modal-header"[39m
+          [36m>[39m
+            [36m<h2[39m
+              [33mclass[39m=[32m"h5 fw-bold mb-0"[39m
+              [33mid[39m=[32m"checkout-modal-title"[39m
+            [36m>[39m
+              [0mConfirm Physical Checkout[0m
+            [36m</h2>[39m
+            [36m<button[39m
+              [33maria-label[39m=[32m"Close checkout"[39m
+              [33mclass[39m=[32m"btn-modal-close"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [0m×[0m
+            [36m</button>[39m
+          [36m</header>[39m
+          [36m<form>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"catalog-modal-body"[39m
+            [36m>[39m
+              [36m<dl[39m
+                [33mclass[39m=[32m"detail-list mb-3"[39m
+              [36m>[39m
+                [36m<div>[39m
+                  [36m<dt>[39m
+                    [0mBorrower[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mStudent Borrower One[0m
+                    [0m ([0m
+                    [0m67070501001[0m
+                    [0m)[0m
+                  [36m</dd>[39m
+                [36m</div>[39m
+                [36m<div>[39m
+                  [36m<dt>[39m
+                    [0mEquipment[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mCPE-OSC-001[0m
+                    [0m ([0m
+                    [0mRigol DS1054Z Oscilloscope[0m
+                    [0m)[0m
+                  [36m</dd>[39m
+                [36m</div>[39m
+              [36m</dl>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"checkout-due-callout mb-3"[39m
+              [36m>[39m
+                [0m📅 Scheduled Due Date: [0m
+                [36m<strong>[39m
+                  [36m<time[39m
+                    [33mdatetime[39m=[32m"2026-12-06T10:55:50.148Z"[39m
+                  [36m>[39m
+                    [0m06 Dec 2026[0m
+                  [36m</time>[39m
+                [36m</strong>[39m
+                [0m (7 days from checkout)[0m
+              [36m</p>[39m
+              [36m<label[39m
+                [33mclass[39m=[32m"form-label fw-semibold"[39m
+                [33mfor[39m=[32m"checkout-notes"[39m
+              [36m>[39m
+                [0mCheckout Staff Notes [0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"fw-normal"[39m
+                [36m>[39m
+                  [0m(optional)[0m
+                [36m</span>[39m
+              [36m</label>[39m
+              [36m<textarea[39m
+                [33mclass[39m=[32m"form-control"[39m
+                [33mid[39m=[32m"checkout-notes"[39m
+                [33mmaxlength[39m=[32m"500"[39m
+                [33mplaceholder[39m=[32m"e.g. Verified student ID card; handed over with power cord."[39m
+                [33mrows[39m=[32m"3"[39m
+              [36m/>[39m
+            [36m</div>[39m
+            [36m<footer[39m
+              [33mclass[39m=[32m"checkout-modal-footer"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"btn btn-details"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mCancel[0m
+              [36m</button>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"btn btn-primary"[39m
+                [33mtype[39m=[32m"submit"[39m
+              [36m>[39m
+                [0mConfirm Physical Checkout[0m
+              [36m</button>[39m
+            [36m</footer>[39m
+          [36m</form>[39m
+        [36m</section>[39m
+      [36m</div>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+[90m [2m❯[22m Object.getElementError ../node_modules/@testing-library/dom/dist/config.js:[2m37:19[22m[39m
+[90m [2m❯[22m ../node_modules/@testing-library/dom/dist/query-helpers.js:[2m76:38[22m[39m
+[90m [2m❯[22m ../node_modules/@testing-library/dom/dist/query-helpers.js:[2m52:17[22m[39m
+[90m [2m❯[22m ../node_modules/@testing-library/dom/dist/query-helpers.js:[2m95:19[22m[39m
+[36m [2m❯[22m tests/sprint-1/CustodianDesk.test.tsx:[2m59:19[22m[39m
+    [90m 57|[39m     fireEvent.click(await screen.findByRole('button', { name: /approve…
+    [90m 58|[39m     [34mexpect[39m(screen[33m.[39m[34mgetByRole[39m([32m'dialog'[39m))[33m.[39m[34mtoBeIn
+TheDocument[39m()[33m;[39m
+    [90m 59|[39m     expect(screen.getByText(/estimated due date/i)).toBeInTheDocument(…
+    [90m   |[39m                   [31m^[39m
+    [90m 60|[39m     expect(screen.getByText(/Student Borrower One \(67070501001\)/i)).…
+    [90m 61|[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m tests/sprint-1/CustodianDesk.test.tsx[2m > [22mSprint 1 - Custodian Desk UI[2m > 
+[22mUI-07-02: pre-fills category default duration, updates concrete Asia/Bangkok date under a fixed clock, and 
+submits override
+[31m[1mTestingLibraryElementError[22m[39m: Unable to find a label with the text of: /loan duration \(days\)/i
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-labelledby[39m=[32m"custodian-desk-title"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4"[39m
+      [36m>[39m
+        [36m<div>[39m
+          [36m<p[39m
+            [33mclass[39m=[32m"eyebrow mb-2"[39m
+          [36m>[39m
+            [0mCUSTODIAN PORTAL[0m
+          [36m</p>[39m
+          [36m<h1[39m
+            [33mclass[39m=[32m"h2 fw-bold mb-2"[39m
+            [33mid[39m=[32m"custodian-desk-title"[39m
+          [36m>[39m
+            [0mCustodian Triage & Checkout Desk[0m
+          [36m</h1>[39m
+          [36m<p[39m
+            [33mclass[39m=[32m"catalog-muted mb-0"[39m
+          [36m>[39m
+            [0mReview student requests, verify physical custody, and record checkouts.[0m
+          [36m</p>[39m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"btn btn-details"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0m↻ Refresh Queue[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<section[39m
+        [33maria-labelledby[39m=[32m"triage-queue-title"[39m
+        [33mclass[39m=[32m"mb-5"[39m
+      [36m>[39m
+        [36m<h2[39m
+          [33mclass[39m=[32m"h5 fw-bold mb-3"[39m
+          [33mid[39m=[32m"triage-queue-title"[39m
+        [36m>[39m
+          [0mPending Requests ([0m
+          [0m1[0m
+          [0m)[0m
+        [36m</h2>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"table-responsive table-equipflow"[39m
+        [36m>[39m
+          [36m<table[39m
+            [33mclass[39m=[32m"table align-middle mb-0"[39m
+          [36m>[39m
+            [36m<thead>[39m
+              [36m<tr>[39m
+                [36m<th[39m
+                  [33mscope[39m=[32m"col"[39m
+                [36m>[39m
+                  [0mRequested Time[0m
+                [36m</th>[39m
+                [36m<th[39m
+                  [33mscope[39m=[32m"col"[39m
+                [36m>[39m
+                  [0mStudent Name[0m
+                [36m</th>[39m
+                [36m<th[39m
+                  [33mscope[39m=[32m"col"[39m
+                [36m>[39m
+                  [0mStudent ID[0m
+                [36m</th>[39m
+                [36m<th[39m
+                  [33mscope[39m=[32m"col"[39m
+                [36m>[39m
+                  [0mAsset Tag[0m
+                [36m</th>[39m
+                [36m<th[39m
+                  [33mscope[39m=[32m"col"[39m
+                [36m>[39m
+                  [0mEquipment Name[0m
+                [36m</th>[39m
+                [36m<th[39m
+                  [33mscope[39m=[32m"col"[39m
+                [36m>[39m
+                  [0mNotes[0m
+                [36m</th>[39m
+                [36m<th[39m
+                  [33mscope[39m=[32m"col"[39m
+                [36m>[39m
+                  [0mAction[0m
+                [36m</th>[39m
+              [36m</tr>[39m
+            [36m</thead>[39m
+            [36m<tbody>[39m
+              [36m<tr>[39m
+                [36m<td>[39m
+                  [36m<time[39m
+                    [33mdatetime[39m=[32m"2026-11-12T10:00:00.000Z"[39m
+                  [36m>[39m
+                    [0m12 Nov 2026[0m
+                  [36m</time>[39m
+                [36m</td>[39m
+                [36m<td>[39m
+                  [0mStudent Borrower One[0m
+                [36m</td>[39m
+                [36m<td>[39m
+                  [36m<code[39m
+                    [33mclass[39m=[32m"student-id-badge"[39m
+                  [36m>[39m
+                    [0m67070501001[0m
+                  [36m</code>[39m
+                [36m</td>[39m
+                [36m<td[39m
+                  [33mclass[39m=[32m"fw-bold"[39m
+                [36m>[39m
+                  [0mCPE-OSC-001[0m
+                [36m</td>[39m
+                [36m<td>[39m
+                  [0mRigol DS1054Z Oscilloscope[0m
+                [36m</td>[39m
+                [36m<td>[39m
+                  [0mCPE334 lab demonstration[0m
+                [36m</td>[39m
+                [36m<td>[39m
+                  [36m<button[39m
+                    [33mclass[39m=[32m"btn btn-primary text-nowrap"[39m
+                    [33mtype[39m=[32m"button"[39m
+                  [36m>[39m
+                    [0mApprove & Checkout[0m
+                  [36m</button>[39m
+                [36m</td>[39m
+              [36m</tr>[39m
+            [36m</tbody>[39m
+          [36m</table>[39m
+        [36m</div>[39m
+      [36m</section>[39m
+      [36m<section[39m
+        [33maria-labelledby[39m=[32m"department-active-loans-title"[39m
+      [36m>[39m
+        [36m<h2[39m
+          [33mclass[39m=[32m"h5 fw-bold mb-3"[39m
+          [33mid[39m=[32m"department-active-loans-title"[39m
+        [36m>[39m
+          [0mActive Loans Monitor ([0m
+          [0m1[0m
+          [0m)[0m
+        [36m</h2>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"table-responsive table-equipflow"[39m
+        [36m>[39m
+          [36m<table[39m
+            [33mclass[39m=[32m"table align-middle mb-0"[39m
+          [36m>[39m
+            [36m<thead>[39m
+              [36m<tr>[39m
+                [36m<th[39m
+                  [33mscope[39m=[32m"col"[39m
+                [36m>[39m
+                  [0mAsset Tag[0m
+                [36m</th>[39m
+                [36m<th[39m
+                  [33mscope[39m=[32m"col"[39m
+                [36m>[39m
+                  [0mEquipment Name[0m
+                [36m</th>[39m
+                [36m<th[39m
+                  [33mscope[39m=[32m"col"[39m
+                [36m>[39m
+                  [0mBorrower Name[0m
+                [36m</th>[39m
+                [36m<th[39m
+                  [33mscope[39m=[32m"col"[39m
+                [36m>[39m
+                  [0mChecked Out At[0m
+                [36m</th>[39m
+                [36m<th[39m
+                  [33mscope[39m=[32m"col"[39m
+                [36m>[39m
+                  [0mDue Date[0m
+                [36m</th>[39m
+                [36m<th[39m
+                  [33mscope[39m=[32m"col"[39m
+                [36m>[39m
+                  [0mAccountable Custodian[0m
+                [36m</th>[39m
+              [36m</tr>[39m
+            [36m</thead>[39m
+            [36m<tbody>[39m
+              [36m<tr>[39m
+                [36m<td[39m
+                  [33mclass[39m=[32m"fw-bold"[39m
+                [36m>[39m
+                  [0mCPE-RPI-002[0m
+                [36m</td>[39m
+                [36m<td>[39m
+                  [0mRaspberry Pi 4 Model B 8GB[0m
+                [36m</td>[39m
+                [36m<td>[39m
+                  [0mStudent Borrower Two[0m
+                [36m</td>[39m
+                [36m<td>[39m
+                  [36m<time[39m
+                    [33mdatetime[39m=[32m"2026-11-10T09:00:00.000Z"[39m
+                  [36m>[39m
+                    [0m10 Nov 2026[0m
+                  [36m</time>[39m
+                [36m</td>[39m
+                [36m<td[39m
+                  [33mclass[39m=[32m"fw-bold"[39m
+                [36m>[39m
+                  [36m<time[39m
+                    [33mdatetime[39m=[32m"2026-11-17T09:00:00.000Z"[39m
+                  [36m>[39m
+                    [0m17 Nov 2026[0m
+                  [36m</time>[39m
+                [36m</td>[39m
+                [36m<td>[39m
+                  [0mCPE Lab Custodian[0m
+                [36m</td>[39m
+              [36m</tr>[39m
+            [36m</tbody>[39m
+          [36m</table>[39m
+        [36m</div>[39m
+      [36m</section>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"catalog-modal-backdrop"[39m
+      [36m>[39m
+        [36m<section[39m
+          [33maria-labelledby[39m=[32m"checkout-modal-title"[39m
+          [33maria-modal[39m=[32m"true"[39m
+          [33mclass[39m=[32m"catalog-modal"[39m
+          [33mrole[39m=[32m"dialog"[39m
+        [36m>[39m
+          [36m<header[39m
+            [33mclass[39m=[32m"catalog-modal-header"[39m
+          [36m>[39m
+            [36m<h2[39m
+              [33mclass[39m=[32m"h5 fw-bold mb-0"[39m
+              [33mid[39m=[32m"checkout-modal-title"[39m
+            [36m>[39m
+              [0mConfirm Physical Checkout[0m
+            [36m</h2>[39m
+            [36m<button[39m
+              [33maria-label[39m=[32m"Close checkout"[39m
+              [33mclass[39m=[32m"btn-modal-close"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [0m×[0m
+            [36m</button>[39m
+          [36m</header>[39m
+          [36m<form>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"catalog-modal-body"[39m
+            [36m>[39m
+              [36m<dl[39m
+                [33mclass[39m=[32m"detail-list mb-3"[39m
+              [36m>[39m
+                [36m<div>[39m
+                  [36m<dt>[39m
+                    [0mBorrower[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mStudent Borrower One[0m
+                    [0m ([0m
+                    [0m67070501001[0m
+                    [0m)[0m
+                  [36m</dd>[39m
+                [36m</div>[39m
+                [36m<div>[39m
+                  [36m<dt>[39m
+                    [0mEquipment[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mCPE-OSC-001[0m
+                    [0m ([0m
+                    [0mRigol DS1054Z Oscilloscope[0m
+                    [0m)[0m
+                  [36m</dd>[39m
+                [36m</div>[39m
+              [36m</dl>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"checkout-due-callout mb-3"[39m
+              [36m>[39m
+                [0m📅 Scheduled Due Date: [0m
+                [36m<strong>[39m
+                  [36m<time[39m
+                    [33mdatetime[39m=[32m"2026-12-06T05:00:00.020Z"[39m
+                  [36m>[39m
+                    [0m06 Dec 2026[0m
+                  [36m</time>[39m
+                [36m</strong>[39m
+                [0m (7 days from checkout)[0m
+              [36m</p>[39m
+              [36m<label[39m
+                [33mclass[39m=[32m"form-label fw-semibold"[39m
+                [33mfor[39m=[32m"checkout-notes"[39m
+              [36m>[39m
+                [0mCheckout Staff Notes [0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"fw-normal"[39m
+                [36m>[39m
+                  [0m(optional)[0m
+                [36m</span>[39m
+              [36m</label>[39m
+              [36m<textarea[39m
+                [33mclass[39m=[32m"form-control"[39m
+                [33mid[39m=[32m"checkout-notes"[39m
+                [33mmaxlength[39m=[32m"500"[39m
+                [33mplaceholder[39m=[32m"e.g. Verified student ID card; handed over with power cord."[39m
+                [33mrows[39m=[32m"3"[39m
+              [36m/>[39m
+            [36m</div>[39m
+            [36m<footer[39m
+              [33mclass[39m=[32m"checkout-modal-footer"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"btn btn-details"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mCancel[0m
+              [36m</button>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"btn btn-primary"[39m
+                [33mtype[39m=[32m"submit"[39m
+              [36m>[39m
+                [0mConfirm Physical Checkout[0m
+              [36m</button>[39m
+            [36m</footer>[39m
+          [36m</form>[39m
+        [36m</section>[39m
+      [36m</div>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+[90m [2m❯[22m Object.getElementError ../node_modules/@testing-library/dom/dist/config.js:[2m37:19[22m[39m
+[90m [2m❯[22m getAllByLabelText ../node_modules/@testing-library/dom/dist/queries/label-text.js:[2m111:38[22m[39m
+[90m [2m❯[22m ../node_modules/@testing-library/dom/dist/query-helpers.js:[2m52:17[22m[39m
+[90m [2m❯[22m ../node_modules/@testing-library/dom/dist/query-helpers.js:[2m95:19[22m[39m
+[36m [2m❯[22m tests/sprint-1/CustodianDesk.test.tsx:[2m88:36[22m[39m
+    [90m 86|[39m
+    [90m 87|[39m       fireEvent.click(await screen.findByRole('button', { name: /appro…
+    [90m 88|[39m       const durationInput = screen.getByLabelText(/loan duration \(day…
+    [90m   |[39m                                    [31m^[39m
+    [90m 89|[39m       [34mexpect[39m(durationInput)[33m.[39m[34mtoHaveValue[39m([34m3[39m)[33m;[39m
+    [90m 90|[39m       [34mexpect[39m(screen[33m.[39m[34mgetByText[39m([36m/02 Dec 
+2026/i[39m))[33m.[39m[34mtoBeInTheDocument[39m()[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m tests/sprint-1/CustodianDesk.test.tsx[2m > [22mSprint 1 - Custodian Desk UI[2m > 
+[22mUI-07-03: validates bounded loan duration client-side and blocks out-of-range submit
+[31m[1mTestingLibraryElementError[22m[39m: Unable to find a label with the text of: /loan duration \(days\)/i
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-labelledby[39m=[32m"custodian-desk-title"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4"[39m
+      [36m>[39m
+        [36m<div>[39m
+          [36m<p[39m
+            [33mclass[39m=[32m"eyebrow mb-2"[39m
+          [36m>[39m
+            [0mCUSTODIAN PORTAL[0m
+          [36m</p>[39m
+          [36m<h1[39m
+            [33mclass[39m=[32m"h2 fw-bold mb-2"[39m
+            [33mid[39m=[32m"custodian-desk-title"[39m
+          [36m>[39m
+            [0mCustodian Triage & Checkout Desk[0m
+          [36m</h1>[39m
+          [36m<p[39m
+            [33mclass[39m=[32m"catalog-muted mb-0"[39m
+          [36m>[39m
+            [0mReview student requests, verify physical custody, and record checkouts.[0m
+          [36m</p>[39m
+        [36m</div>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"btn btn-details"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0m↻ Refresh Queue[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<section[39m
+        [33maria-labelledby[39m=[32m"triage-queue-title"[39m
+        [33mclass[39m=[32m"mb-5"[39m
+      [36m>[39m
+        [36m<h2[39m
+          [33mclass[39m=[32m"h5 fw-bold mb-3"[39m
+          [33mid[39m=[32m"triage-queue-title"[39m
+        [36m>[39m
+          [0mPending Requests ([0m
+          [0m1[0m
+          [0m)[0m
+        [36m</h2>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"table-responsive table-equipflow"[39m
+        [36m>[39m
+          [36m<table[39m
+            [33mclass[39m=[32m"table align-middle mb-0"[39m
+          [36m>[39m
+            [36m<thead>[39m
+              [36m<tr>[39m
+                [36m<th[39m
+                  [33mscope[39m=[32m"col"[39m
+                [36m>[39m
+                  [0mRequested Time[0m
+                [36m</th>[39m
+                [36m<th[39m
+                  [33mscope[39m=[32m"col"[39m
+                [36m>[39m
+                  [0mStudent Name[0m
+                [36m</th>[39m
+                [36m<th[39m
+                  [33mscope[39m=[32m"col"[39m
+                [36m>[39m
+                  [0mStudent ID[0m
+                [36m</th>[39m
+                [36m<th[39m
+                  [33mscope[39m=[32m"col"[39m
+                [36m>[39m
+                  [0mAsset Tag[0m
+                [36m</th>[39m
+                [36m<th[39m
+                  [33mscope[39m=[32m"col"[39m
+                [36m>[39m
+                  [0mEquipment Name[0m
+                [36m</th>[39m
+                [36m<th[39m
+                  [33mscope[39m=[32m"col"[39m
+                [36m>[39m
+                  [0mNotes[0m
+                [36m</th>[39m
+                [36m<th[39m
+                  [33mscope[39m=[32m"col"[39m
+                [36m>[39m
+                  [0mAction[0m
+                [36m</th>[39m
+              [36m</tr>[39m
+            [36m</thead>[39m
+            [36m<tbody>[39m
+              [36m<tr>[39m
+                [36m<td>[39m
+                  [36m<time[39m
+                    [33mdatetime[39m=[32m"2026-11-12T10:00:00.000Z"[39m
+                  [36m>[39m
+                    [0m12 Nov 2026[0m
+                  [36m</time>[39m
+                [36m</td>[39m
+                [36m<td>[39m
+                  [0mStudent Borrower One[0m
+                [36m</td>[39m
+                [36m<td>[39m
+                  [36m<code[39m
+                    [33mclass[39m=[32m"student-id-badge"[39m
+                  [36m>[39m
+                    [0m67070501001[0m
+                  [36m</code>[39m
+                [36m</td>[39m
+                [36m<td[39m
+                  [33mclass[39m=[32m"fw-bold"[39m
+                [36m>[39m
+                  [0mCPE-OSC-001[0m
+                [36m</td>[39m
+                [36m<td>[39m
+                  [0mRigol DS1054Z Oscilloscope[0m
+                [36m</td>[39m
+                [36m<td>[39m
+                  [0mCPE334 lab demonstration[0m
+                [36m</td>[39m
+                [36m<td>[39m
+                  [36m<button[39m
+                    [33mclass[39m=[32m"btn btn-primary text-nowrap"[39m
+                    [33mtype[39m=[32m"button"[39m
+                  [36m>[39m
+                    [0mApprove & Checkout[0m
+                  [36m</button>[39m
+                [36m</td>[39m
+              [36m</tr>[39m
+            [36m</tbody>[39m
+          [36m</table>[39m
+        [36m</div>[39m
+      [36m</section>[39m
+      [36m<section[39m
+        [33maria-labelledby[39m=[32m"department-active-loans-title"[39m
+      [36m>[39m
+        [36m<h2[39m
+          [33mclass[39m=[32m"h5 fw-bold mb-3"[39m
+          [33mid[39m=[32m"department-active-loans-title"[39m
+        [36m>[39m
+          [0mActive Loans Monitor ([0m
+          [0m1[0m
+          [0m)[0m
+        [36m</h2>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"table-responsive table-equipflow"[39m
+        [36m>[39m
+          [36m<table[39m
+            [33mclass[39m=[32m"table align-middle mb-0"[39m
+          [36m>[39m
+            [36m<thead>[39m
+              [36m<tr>[39m
+                [36m<th[39m
+                  [33mscope[39m=[32m"col"[39m
+                [36m>[39m
+                  [0mAsset Tag[0m
+                [36m</th>[39m
+                [36m<th[39m
+                  [33mscope[39m=[32m"col"[39m
+                [36m>[39m
+                  [0mEquipment Name[0m
+                [36m</th>[39m
+                [36m<th[39m
+                  [33mscope[39m=[32m"col"[39m
+                [36m>[39m
+                  [0mBorrower Name[0m
+                [36m</th>[39m
+                [36m<th[39m
+                  [33mscope[39m=[32m"col"[39m
+                [36m>[39m
+                  [0mChecked Out At[0m
+                [36m</th>[39m
+                [36m<th[39m
+                  [33mscope[39m=[32m"col"[39m
+                [36m>[39m
+                  [0mDue Date[0m
+                [36m</th>[39m
+                [36m<th[39m
+                  [33mscope[39m=[32m"col"[39m
+                [36m>[39m
+                  [0mAccountable Custodian[0m
+                [36m</th>[39m
+              [36m</tr>[39m
+            [36m</thead>[39m
+            [36m<tbody>[39m
+              [36m<tr>[39m
+                [36m<td[39m
+                  [33mclass[39m=[32m"fw-bold"[39m
+                [36m>[39m
+                  [0mCPE-RPI-002[0m
+                [36m</td>[39m
+                [36m<td>[39m
+                  [0mRaspberry Pi 4 Model B 8GB[0m
+                [36m</td>[39m
+                [36m<td>[39m
+                  [0mStudent Borrower Two[0m
+                [36m</td>[39m
+                [36m<td>[39m
+                  [36m<time[39m
+                    [33mdatetime[39m=[32m"2026-11-10T09:00:00.000Z"[39m
+                  [36m>[39m
+                    [0m10 Nov 2026[0m
+                  [36m</time>[39m
+                [36m</td>[39m
+                [36m<td[39m
+                  [33mclass[39m=[32m"fw-bold"[39m
+                [36m>[39m
+                  [36m<time[39m
+                    [33mdatetime[39m=[32m"2026-11-17T09:00:00.000Z"[39m
+                  [36m>[39m
+                    [0m17 Nov 2026[0m
+                  [36m</time>[39m
+                [36m</td>[39m
+                [36m<td>[39m
+                  [0mCPE Lab Custodian[0m
+                [36m</td>[39m
+              [36m</tr>[39m
+            [36m</tbody>[39m
+          [36m</table>[39m
+        [36m</div>[39m
+      [36m</section>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"catalog-modal-backdrop"[39m
+      [36m>[39m
+        [36m<section[39m
+          [33maria-labelledby[39m=[32m"checkout-modal-title"[39m
+          [33maria-modal[39m=[32m"true"[39m
+          [33mclass[39m=[32m"catalog-modal"[39m
+          [33mrole[39m=[32m"dialog"[39m
+        [36m>[39m
+          [36m<header[39m
+            [33mclass[39m=[32m"catalog-modal-header"[39m
+          [36m>[39m
+            [36m<h2[39m
+              [33mclass[39m=[32m"h5 fw-bold mb-0"[39m
+              [33mid[39m=[32m"checkout-modal-title"[39m
+            [36m>[39m
+              [0mConfirm Physical Checkout[0m
+            [36m</h2>[39m
+            [36m<button[39m
+              [33maria-label[39m=[32m"Close checkout"[39m
+              [33mclass[39m=[32m"btn-modal-close"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [0m×[0m
+            [36m</button>[39m
+          [36m</header>[39m
+          [36m<form>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"catalog-modal-body"[39m
+            [36m>[39m
+              [36m<dl[39m
+                [33mclass[39m=[32m"detail-list mb-3"[39m
+              [36m>[39m
+                [36m<div>[39m
+                  [36m<dt>[39m
+                    [0mBorrower[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mStudent Borrower One[0m
+                    [0m ([0m
+                    [0m67070501001[0m
+                    [0m)[0m
+                  [36m</dd>[39m
+                [36m</div>[39m
+                [36m<div>[39m
+                  [36m<dt>[39m
+                    [0mEquipment[0m
+                  [36m</dt>[39m
+                  [36m<dd>[39m
+                    [0mCPE-OSC-001[0m
+                    [0m ([0m
+                    [0mRigol DS1054Z Oscilloscope[0m
+                    [0m)[0m
+                  [36m</dd>[39m
+                [36m</div>[39m
+              [36m</dl>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"checkout-due-callout mb-3"[39m
+              [36m>[39m
+                [0m📅 Scheduled Due Date: [0m
+                [36m<strong>[39m
+                  [36m<time[39m
+                    [33mdatetime[39m=[32m"2026-12-06T10:55:50.233Z"[39m
+                  [36m>[39m
+                    [0m06 Dec 2026[0m
+                  [36m</time>[39m
+                [36m</strong>[39m
+                [0m (7 days from checkout)[0m
+              [36m</p>[39m
+              [36m<label[39m
+                [33mclass[39m=[32m"form-label fw-semibold"[39m
+                [33mfor[39m=[32m"checkout-notes"[39m
+              [36m>[39m
+                [0mCheckout Staff Notes [0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"fw-normal"[39m
+                [36m>[39m
+                  [0m(optional)[0m
+                [36m</span>[39m
+              [36m</label>[39m
+              [36m<textarea[39m
+                [33mclass[39m=[32m"form-control"[39m
+                [33mid[39m=[32m"checkout-notes"[39m
+                [33mmaxlength[39m=[32m"500"[39m
+                [33mplaceholder[39m=[32m"e.g. Verified student ID card; handed over with power cord."[39m
+                [33mrows[39m=[32m"3"[39m
+              [36m/>[39m
+            [36m</div>[39m
+            [36m<footer[39m
+              [33mclass[39m=[32m"checkout-modal-footer"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"btn btn-details"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mCancel[0m
+              [36m</button>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"btn btn-primary"[39m
+                [33mtype[39m=[32m"submit"[39m
+              [36m>[39m
+                [0mConfirm Physical Checkout[0m
+              [36m</button>[39m
+            [36m</footer>[39m
+          [36m</form>[39m
+        [36m</section>[39m
+      [36m</div>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+[90m [2m❯[22m Object.getElementError ../node_modules/@testing-library/dom/dist/config.js:[2m37:19[22m[39m
+[90m [2m❯[22m getAllByLabelText ../node_modules/@testing-library/dom/dist/queries/label-text.js:[2m111:38[22m[39m
+[90m [2m❯[22m ../node_modules/@testing-library/dom/dist/query-helpers.js:[2m52:17[22m[39m
+[90m [2m❯[22m ../node_modules/@testing-library/dom/dist/query-helpers.js:[2m95:19[22m[39m
+[36m [2m❯[22m tests/sprint-1/CustodianDesk.test.tsx:[2m115:34[22m[39m
+    [90m113|[39m
+    [90m114|[39m     fireEvent.click(await screen.findByRole('button', { name: /approve…
+    [90m115|[39m     const durationInput = screen.getByLabelText(/loan duration \(days\…
+    [90m   |[39m                                  [31m^[39m
+    [90m116|[39m     fireEvent[33m.[39m[34mchange[39m(durationInput[33m,[39m { target[33m:[39m { 
+value[33m:[39m [32m'6'[39m } })[33m;[39m
+    [90m117|[39m     
+fireEvent[33m.[39m[34msubmit[39m(durationInput[33m.[39m[34mclosest[39m([32m'form'[39m)[33m![39m)[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m tests/sprint-1/Login.test.tsx[2m > [22mSprint 1 - Login UI Component Tests[2m > 
+[22mUI-01-01: Login form rendering, credentials input & submit[2m > [22mrenders KMUTT department subtitle and SRS 
+BR-04/BR-05 lending policy note
+[31m[1mTestingLibraryElementError[22m[39m: Unable to find an element with the text: /category-based loan 
+durations/i. This could be because the text is broken up by multiple elements. In this case, you can provide a 
+function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"login-card shadow-sm mx-auto my-5"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"login-header text-center"[39m
+      [36m>[39m
+        [36m<h1[39m
+          [33mclass[39m=[32m"h4 fw-bold mb-1"[39m
+        [36m>[39m
+          [0mEquipFlow — CPE Hardware Lending[0m
+        [36m</h1>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"small mb-0 opacity-75"[39m
+        [36m>[39m
+          [0mDepartment of Computer Engineering · KMUTT[0m
+        [36m</p>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"p-4"[39m
+        [33mstyle[39m=[32m"background-color: rgb(255, 255, 255);"[39m
+      [36m>[39m
+        [36m<form[39m
+          [33mnovalidate[39m=[32m""[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"mb-3"[39m
+          [36m>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"form-label fw-semibold small"[39m
+              [33mfor[39m=[32m"email"[39m
+              [33mstyle[39m=[32m"color: var(--color-deep-ocean);"[39m
+            [36m>[39m
+              [0mEmail Address[0m
+            [36m</label>[39m
+            [36m<input[39m
+              [33mclass[39m=[32m"form-control"[39m
+              [33mid[39m=[32m"email"[39m
+              [33mplaceholder[39m=[32m"e.g. borrower@cpe.kmutt.ac.th"[39m
+              [33mrequired[39m=[32m""[39m
+              [33mtype[39m=[32m"email"[39m
+              [33mvalue[39m=[32m""[39m
+            [36m/>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"mb-4"[39m
+          [36m>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"form-label fw-semibold small"[39m
+              [33mfor[39m=[32m"password"[39m
+              [33mstyle[39m=[32m"color: var(--color-deep-ocean);"[39m
+            [36m>[39m
+              [0mPassword[0m
+            [36m</label>[39m
+            [36m<input[39m
+              [33mclass[39m=[32m"form-control"[39m
+              [33mid[39m=[32m"password"[39m
+              [33mplaceholder[39m=[32m"Enter your password"[39m
+              [33mrequired[39m=[32m""[39m
+              [33mtype[39m=[32m"password"[39m
+              [33mvalue[39m=[32m""[39m
+            [36m/>[39m
+          [36m</div>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"btn btn-primary w-100 py-2 d-flex justify-content-center align-items-center"[39m
+            [33mtype[39m=[32m"submit"[39m
+          [36m>[39m
+            [0mSign In[0m
+          [36m</button>[39m
+        [36m</form>[39m
+        [36m<div[39m
+          [33maria-label[39m=[32m"Borrowing policy and quota"[39m
+          [33mclass[39m=[32m"login-policy-note mt-3"[39m
+          [33mrole[39m=[32m"note"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"login-policy-pill"[39m
+          [36m>[39m
+            [0mLending Policy[0m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"small"[39m
+          [36m>[39m
+            [0mUp to 3 pending requests and active loans combined · 7-day standard loan period[0m
+          [36m</span>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"credentials-callout mt-4"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"d-flex justify-content-between align-items-center mb-2"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"fw-semibold small"[39m
+            [36m>[39m
+              [0m🔑 Local Development Credentials[0m
+            [36m</span>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"small mb-2"[39m
+            [33mstyle[39m=[32m"line-height: 1.6;"[39m
+          [36m>[39m
+            [36m<div>[39m
+              [36m<strong>[39m
+                [0mBorrower:[0m
+              [36m</strong>[39m
+              [0m [0m
+              [36m<code>[39m
+                [0mborrower@cpe.kmutt.ac.th[0m
+              [36m</code>[39m
+              [0m / [0m
+              [36m<code>[39m
+                [0mPassword123![0m
+              [36m</code>[39m
+            [36m</div>[39m
+            [36m<div>[39m
+              [36m<strong>[39m
+                [0mCustodian:[0m
+              [36m</strong>[39m
+              [0m [0m
+              [36m<code>[39m
+                [0mcustodian@cpe.kmutt.ac.th[0m
+              [36m</code>[39m
+              [0m / [0m
+              [36m<code>[39m
+                [0mPassword123![0m
+              [36m</code>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"d-flex gap-2"[39m
+          [36m>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"btn btn-sm btn-quickfill"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [0mFill Borrower[0m
+            [36m</button>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"btn btn-sm btn-quickfill"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [0mFill Custodian[0m
+            [36m</button>[39m
+          [36m</div>[39m
+
+[2m Test Files [22m [1m[31m3 failed[39m[22m[2m | [22m[1m[32m2 passed[39m[22m[90m (5)[39m
+[2m      Tests [22m [1m[31m6 failed[39m[22m[2m | [22m[1m[32m18 passed[39m[22m[90m (24)[39m
+[2m   Start at [22m 17:55:47
+[2m   Duration [22m 4.05s[2m (environment 68%, tests 15%, setup 12%, import 2%, transform 1%, worker 1%)[22m
+
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+[90m [2m❯[22m Object.getElementError ../node_modules/@testing-library/dom/dist/config.js:[2m37:19[22m[39m
+[90m [2m❯[22m ../node_modules/@testing-library/dom/dist/query-helpers.js:[2m76:38[22m[39m
+[90m [2m❯[22m ../node_modules/@testing-library/dom/dist/query-helpers.js:[2m52:17[22m[39m
+[90m [2m❯[22m ../node_modules/@testing-library/dom/dist/query-helpers.js:[2m95:19[22m[39m
+[36m [2m❯[22m tests/sprint-1/Login.test.tsx:[2m27:21[22m[39m
+    [90m 25|[39m       [34mexpect[39m(screen[33m.[39m[34mgetByText[39m([36m/lending 
+policy/i[39m))[33m.[39m[34mtoBeInTheDocument[39m()[33m;[39m
+    [90m 26|[39m       expect(screen.getByText(/up to 3 pending requests and active loa…
+    [90m 27|[39m       expect(screen.getByText(/category-based loan durations/i)).toBeI…
+    [90m   |[39m                     [31m^[39m
+    [90m 28|[39m     })[33m;[39m
+    [90m 29|[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/6]⎯[22m[39m
+
+npm error Lifecycle script `test` failed with error:
+npm error code 1
+npm error path C:\Year3\Semester 1\CPE334 Software Engineering\CPE334-Sec01-Team45\client
+npm error workspace @equipflow/client@0.1.0
+npm error location C:\Year3\Semester 1\CPE334 Software Engineering\CPE334-Sec01-Team45\client
+npm error command failed
+npm error command C:\WINDOWS\system32\cmd.exe /d /s /c vitest run
+
+
+=== GIT STATUS ===
+## feat/lab7-br05-category-loan-policy...origin/sprint-1-staging
+ M client/tests/sprint-1/Catalog.test.tsx
+ M client/tests/sprint-1/CustodianDesk.test.tsx
+ M client/tests/sprint-1/Login.test.tsx
+ M e2e/sprint-1/domain-journey.spec.ts
+ M server/tests/sprint-1/catalog.api.test.ts
+ M server/tests/sprint-1/checkout.api.test.ts
+ client/tests/sprint-1/Catalog.test.tsx       |  34 ++++
+ client/tests/sprint-1/CustodianDesk.test.tsx |  59 ++++++-
+ client/tests/sprint-1/Login.test.tsx         |   2 +-
+ e2e/sprint-1/domain-journey.spec.ts          |  79 ++++++++-
+ server/tests/sprint-1/catalog.api.test.ts    |  32 ++++
+ server/tests/sprint-1/checkout.api.test.ts   | 240 ++++++++++++++++++++++++++-
+ 6 files changed, 436 insertions(+), 10 deletions(-)
+
+
