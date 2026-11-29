@@ -1,0 +1,27 @@
+Post-Deployment Live Cloud Run Verification (Sanitized) ? 2026-11-29T12:23:05Z
+Target URL: https://equipflow-ddqo5fpv2a-as.a.run.app
+Main Release Commit: 45606f438183e868cb0036c45387cfaed3f3b1c9
+------------------------------------------------------------
+[1] GET /api/health -> HTTP 200 {'status': 'ok', 'service': 'equipflow-api'}
+[2] GET /api/ready -> HTTP 200 {'status': 'ready', 'service': 'equipflow-api', 'db': 'connected'}
+[3] Unauth GET /api/v1/items -> HTTP 401 code=UNAUTHENTICATED
+[4] Unauth POST /api/v1/custodian/checkouts -> HTTP 401 code=UNAUTHENTICATED
+[5] Auth login (credentials redacted) -> Borrower HTTP 200, Custodian HTTP 200
+[6] GET /api/v1/items -> HTTP 200, count=6
+    - CPE-FPG-001 | FPGA | RESERVED | loanPolicy={'defaultDays': 5, 'minDays': 1, 'maxDays': 7}
+    - CPE-LOG-001 | Measurement | MAINTENANCE | loanPolicy={'defaultDays': 3, 'minDays': 1, 'maxDays': 5}
+    - CPE-OSC-001 | Measurement | CHECKED_OUT | loanPolicy={'defaultDays': 3, 'minDays': 1, 'maxDays': 5}
+    - CPE-OSC-002 | Measurement | RESERVED | loanPolicy={'defaultDays': 3, 'minDays': 1, 'maxDays': 5}
+    - CPE-RPI-001 | Microcontrollers | CHECKED_OUT | loanPolicy={'defaultDays': 7, 'minDays': 1, 'maxDays': 14}
+    - CPE-RPI-002 | Microcontrollers | CHECKED_OUT | loanPolicy={'defaultDays': 7, 'minDays': 1, 'maxDays': 14}
+[7] GET /api/v1/items/seed_item_cpe_fpg_001 (CPE-FPG-001) -> HTTP 200 loanPolicy={'defaultDays': 5, 'minDays': 1, 'maxDays': 7}
+[8] Preserved RBAC: Borrower POST /checkouts (days=99) -> HTTP 403 code=FORBIDDEN_ROLE
+[9] Custodian GET /requests -> HTTP 200, pending=2, activeLoans=3
+    - ActiveLoan CPE-RPI-002 | checkedOutAt=2026-11-12T00:00:00.000Z | dueDate=2026-11-19T00:00:00.000Z
+    - ActiveLoan CPE-OSC-001 | checkedOutAt=2026-11-19T16:42:39.472Z | dueDate=2026-11-26T16:42:39.472Z
+    - ActiveLoan CPE-RPI-001 | checkedOutAt=2026-11-24T13:27:11.170Z | dueDate=2026-12-01T13:27:11.170Z
+[10] Changed BR-05 Phase 3 (days=0) -> HTTP 400 code=INVALID_LOAN_DURATION msg=Loan duration must be a whole number of at least 1 day.
+[11] Changed BR-05 Phase 3 (days='3') -> HTTP 400 code=INVALID_LOAN_DURATION
+[12] Changed BR-05 Phase 4 (missing + days=6) -> HTTP 404 code=REQUEST_NOT_FOUND
+[13] Changed BR-05 Phase 5 (checked-out + days=6) -> HTTP 409 code=CONCURRENT_CHECKOUT_CONFLICT
+[14] Cleanly revoked both probe JWT sessions via POST /api/v1/auth/logout (zero secrets stored).

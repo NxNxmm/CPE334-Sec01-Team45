@@ -45,6 +45,16 @@ describe('Sprint 1 - Custodian Checkout (Feature F-04)', () => {
   });
 
   afterAll(async () => {
+    if (itemIds.length || userIds.length) {
+      await prisma.auditLog.deleteMany({
+        where: {
+          OR: [
+            ...(itemIds.length ? [{ entityId: { in: itemIds } }] : []),
+            ...(userIds.length ? [{ performedById: { in: userIds } }] : []),
+          ],
+        },
+      });
+    }
     if (loanIds.length || itemIds.length) {
       await prisma.loan.deleteMany({
         where: {

@@ -76,6 +76,16 @@ test.describe('E2E-01-02: Meaningful Business Rule Rejection (Duplicate Booking 
 
   test.afterAll(async () => {
     // Clean up strictly the records created by this scenario
+    if (createdItemIds.length > 0 || createdUserIds.length > 0) {
+      await prisma.auditLog.deleteMany({
+        where: {
+          OR: [
+            ...(createdItemIds.length ? [{ entityId: { in: createdItemIds } }] : []),
+            ...(createdUserIds.length ? [{ performedById: { in: createdUserIds } }] : []),
+          ],
+        },
+      });
+    }
     if (createdRequestIds.length > 0) {
       await prisma.borrowRequest.deleteMany({ where: { id: { in: createdRequestIds } } });
     }

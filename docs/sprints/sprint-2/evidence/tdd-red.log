@@ -1,0 +1,65 @@
+EquipFlow Sprint 2 & Sprint 3 Phase 1 — TDD RED Verification Evidence
+=========================================================================
+Date (UTC): 2026-11-29T16:11:05Z (Server) / 2026-11-29T15:54:19Z (Client)
+Branch: feat/sprint2-3-delivery
+Tested Source Tree: Commit 4572977 (test-only commit atop contract head e584f94; zero application code edits)
+Linked Implementation Issue: #68 (Remains open until reviewed release & live Cloud Run check)
+
+1) Server Integration & Domain Suite (`npm test`, isolated PostgreSQL equipflow_test on localhost:5433)
+Command: npm test (at commit 4572977)
+Test Files: 1 failed | 5 passed (6)
+Tests:      18 failed | 49 passed (67)
+
+Verbatim Server RED Terminal Excerpts:
+ > ✓ tests/sprint-1/health.api.test.ts (11 tests) 67ms
+ > ✓ tests/sprint-1/catalog.api.test.ts (6 tests) 669ms
+ > ✓ tests/sprint-1/requests.api.test.ts (7 tests) 1122ms
+ > ✓ tests/sprint-1/checkout.api.test.ts (12 tests) 1250ms
+ > ❯ tests/sprint-2/sprint2-3.api.test.ts (18 tests | 18 failed) 1637ms
+ > ✓ tests/sprint-1/auth.api.test.ts (13 tests) 2478ms
+ >
+ > FAIL tests/sprint-2/sprint2-3.api.test.ts > API-S2-01: custodian creates new equipment asset with loanPolicy and atomic ITEM_CREATED audit
+ > AssertionError: expected 404 to be 201 // Object.is equality
+ >  - Expected: 201
+ >  + Received: 404
+ >  ❯ tests/sprint-2/sprint2-3.api.test.ts:169:24
+ >
+ > FAIL tests/sprint-2/sprint2-3.api.test.ts > API-S2-10B: serializes quota across independent DB clients via SELECT FOR UPDATE and across HTTP request/walk-in
+ > AssertionError: expected 201 to be 400 // Object.is equality
+ >  - Expected: 400
+ >  + Received: 201
+ >  ❯ tests/sprint-2/sprint2-3.api.test.ts:458:32
+ >
+ > FAIL tests/sprint-2/sprint2-3.api.test.ts > API-S2-16: filters catalog by search, category, status while preserving unfiltered contract and meta.categories
+ > AssertionError: expected false to be true // Object.is equality
+ >  ❯ tests/sprint-2/sprint2-3.api.test.ts:724:60
+ >
+ > FAIL tests/sprint-2/sprint2-3.api.test.ts > PERF-S2-01: filtered catalog query meets p95 < 200ms across 55+ items
+ > AssertionError: expected 83 to be 55 // Object.is equality
+ >  - Expected: 55
+ >  + Received: 83
+ >  ❯ tests/sprint-2/sprint2-3.api.test.ts:791:36
+
+2) Client UI Component Suite (`npm run test:client`)
+Command: npm run test:client (at commit 4572977)
+Test Files: 1 failed | 5 passed (6)
+Tests:      5 failed | 25 passed (30)
+
+Verbatim Client RED Terminal Excerpts:
+ > ✓ tests/sprint-1/AppAccessControl.test.tsx (3 tests) 315ms
+ > ✓ tests/sprint-1/MyRequests.test.tsx (5 tests) 384ms
+ > ✓ tests/sprint-1/Login.test.tsx (4 tests) 435ms
+ > ✓ tests/sprint-1/Catalog.test.tsx (8 tests) 504ms
+ > ✓ tests/sprint-1/CustodianDesk.test.tsx (5 tests) 597ms
+ > ❯ tests/sprint-2/sprint2-3.ui.test.tsx (5 tests | 5 failed) 3329ms
+ >   × UI-S2-01: Catalog renders search/category/status filter bar using meta.categories and triggers filtered fetches 100ms
+ >   × UI-S2-02: MyRequests shows OVERDUE badge, rejectionReason, and executes Cancel Request 1014ms
+ >   × UI-S2-03: CustodianDesk submits Reject modal, Walk-in Checkout modal, and Process Return modal 193ms
+ >   × UI-S2-04: CustodianDesk Inventory Manager tab creates new items and updates item status 1006ms
+ >   × UI-S3-01: CustodianDesk Audit History tab renders logs from /api/v1/custodian/logs and labels seed_user_system cleanly 1011ms
+ >
+ > FAIL tests/sprint-2/sprint2-3.ui.test.tsx > UI-S2-01
+ > TestingLibraryElementError: Unable to find an element with the placeholder text of: /search name, asset tag, model/i
+ >
+ > FAIL tests/sprint-2/sprint2-3.ui.test.tsx > UI-S3-01
+ > TestingLibraryElementError: Unable to find role="button" and name `/audit history/i`

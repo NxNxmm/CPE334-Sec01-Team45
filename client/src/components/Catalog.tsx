@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { formatLoanPolicySummary, getFallbackLoanPolicy, LoanPolicy } from '../utils/loanPolicy.js';
 
 type ItemStatus = 'AVAILABLE' | 'RESERVED' | 'CHECKED_OUT' | 'MAINTENANCE' | 'RETIRED';
@@ -45,6 +45,10 @@ async function readError(response: Response): Promise<string> {
 
 export function Catalog({ token }: CatalogProps) {
   const [items, setItems] = useState<CatalogItem[]>([]);
+  const [metaCategories, setMetaCategories] = useState<string[] | null>(null);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('ALL');
+  const [statusFilter, setStatusFilter] = useState('ALL');
   const [activeQuota, setActiveQuota] = useState<number>(0);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -59,19 +63,31 @@ export function Catalog({ token }: CatalogProps) {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitSuccess, setSubmitSuccess] = useState<string | null>(null);
 
+  const hasActiveFilter = Boolean(searchTerm.trim() || categoryFilter !== 'ALL' || statusFilter !== 'ALL');
+
   useEffect(() => {
     let active = true;
     setIsLoading(true);
     setError(null);
 
-    // Fetch catalog items
-    fetch('/api/v1/items', { headers: { Authorization: `Bearer ${token}` } })
+    const params = new URLSearchParams();
+    if (searchTerm.trim()) params.set('search', searchTerm.trim());
+    if (categoryFilter !== 'ALL') params.set('category', categoryFilter);
+    if (statusFilter !== 'ALL') params.set('status', statusFilter);
+    const itemsUrl = params.toString() ? `/api/v1/items?${params.toString()}` : '/api/v1/items';
+
+    fetch(itemsUrl, { headers: { Authorization: `Bearer ${token}` } })
       .then(async (response) => {
         if (!response.ok) throw new Error(await readError(response));
         return response.json();
       })
       .then((body) => {
-        if (active) setItems(body.data ?? []);
+        if (active) {
+          setItems(body.data ?? []);
+          if (Array.isArray(body?.meta?.categories)) {
+            setMetaCategories(body.meta.categories);
+          }
+        }
       })
       .catch((cause: unknown) => {
         if (active) setError(cause instanceof Error ? cause.message : 'Unable to load the equipment catalog.');
@@ -80,7 +96,13 @@ export function Catalog({ token }: CatalogProps) {
         if (active) setIsLoading(false);
       });
 
-    // Concurrently fetch borrower's active quota (graceful fallback if endpoint not mocked)
+    return () => {
+      active = false;
+    };
+  }, [token, searchTerm, categoryFilter, statusFilter]);
+
+  useEffect(() => {
+    let active = true;
     fetch('/api/v1/requests/my', { headers: { Authorization: `Bearer ${token}` } })
       .then(async (res) => {
         if (res && res.ok) {
@@ -94,11 +116,15 @@ export function Catalog({ token }: CatalogProps) {
       .catch(() => {
         // Non-blocking quota fetch
       });
-
     return () => {
       active = false;
     };
   }, [token]);
+
+  const categoryOptions = useMemo(() => {
+    if (metaCategories && metaCategories.length > 0) return metaCategories;
+    return Array.from(new Set(items.map((item) => item.category))).sort();
+  }, [metaCategories, items]);
 
   const showDetails = async (item: CatalogItem, mode: 'details' | 'request' = 'details') => {
     setSelectedItem(item);
@@ -148,7 +174,6 @@ export function Catalog({ token }: CatalogProps) {
         throw new Error(await readError(response));
       }
 
-      // Success: update item status to RESERVED and increment active quota
       const updatedStatus: ItemStatus = 'RESERVED';
       setItems((prev) =>
         prev.map((it) => (it.id === selectedItem.id ? { ...it, status: updatedStatus } : it))
@@ -189,10 +214,84 @@ export function Catalog({ token }: CatalogProps) {
         </div>
       </div>
 
+      {/* Sprint 2 (F-07): Responsive Search & Filter Toolbar */}
+      <div className="catalog-panel mb-4 p-3">
+        <div className="row g-2 align-items-end">
+          <div className="col-12 col-md-5">
+            <label htmlFor="catalog-search-input" className="form-label small fw-semibold mb-1">
+              Search Equipment
+            </label>
+            <input
+              id="catalog-search-input"
+              type="search"
+              className="form-control"
+              placeholder="Search name, asset tag, model..."
+              aria-label="Search equipment"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+            />
+          </div>
+          <div className="col-6 col-md-3">
+            <label htmlFor="catalog-category-filter" className="form-label small fw-semibold mb-1">
+              Category
+            </label>
+            <select
+              id="catalog-category-filter"
+              className="form-select"
+              aria-label="Filter by category"
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value)}
+            >
+              <option value="ALL">All Categories</option>
+              {categoryOptions.map((cat) => (
+                <option key={cat} value={cat}>{cat}</option>
+              ))}
+            </select>
+          </div>
+          <div className="col-6 col-md-3">
+            <label htmlFor="catalog-status-filter" className="form-label small fw-semibold mb-1">
+              Availability
+            </label>
+            <select
+              id="catalog-status-filter"
+              className="form-select"
+              aria-label="Filter by availability"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+            >
+              <option value="ALL">All Statuses</option>
+              <option value="AVAILABLE">Available</option>
+              <option value="RESERVED">Reserved</option>
+              <option value="CHECKED_OUT">Checked Out</option>
+              <option value="MAINTENANCE">Maintenance</option>
+              <option value="RETIRED">Retired</option>
+            </select>
+          </div>
+          <div className="col-12 col-md-1 d-grid">
+            <button
+              type="button"
+              className="btn btn-details"
+              disabled={!hasActiveFilter}
+              onClick={() => {
+                setSearchTerm('');
+                setCategoryFilter('ALL');
+                setStatusFilter('ALL');
+              }}
+            >
+              Reset
+            </button>
+          </div>
+        </div>
+      </div>
+
       {isLoading && <p role="status" className="catalog-panel">Loading equipment catalog…</p>}
       {error && <p role="alert" className="catalog-alert">{error}</p>}
       {!isLoading && !error && items.length === 0 && (
-        <p className="catalog-panel">No equipment is currently listed in the catalog.</p>
+        <p className="catalog-panel">
+          {hasActiveFilter
+            ? 'No matching equipment found.'
+            : 'No equipment is currently listed in the catalog.'}
+        </p>
       )}
 
       {!isLoading && !error && items.length > 0 && (
@@ -335,7 +434,6 @@ export function Catalog({ token }: CatalogProps) {
                     </div>
                   )}
 
-                  {/* Request Form only when opened via "Request to Borrow" */}
                   {modalMode === 'request' && selectedItem.status === 'AVAILABLE' && activeQuota < 3 && !submitSuccess && (
                     <form onSubmit={handleConfirmRequest} className="mt-3 pt-3 border-top">
                       <div className="mb-3">
@@ -387,7 +485,6 @@ export function Catalog({ token }: CatalogProps) {
                     </form>
                   )}
 
-                  {/* Informational notices when in request mode and not available or quota exceeded */}
                   {modalMode === 'request' && !submitSuccess && selectedItem.status === 'AVAILABLE' && activeQuota >= 3 && (
                     <div className="catalog-alert mt-3" role="alert">
                       Active quota limit reached (3/3). You cannot submit additional borrow requests until existing items are returned.
@@ -403,7 +500,6 @@ export function Catalog({ token }: CatalogProps) {
               )}
             </div>
 
-            {/* Standard Close button when in details-only mode or when request form is not active */}
             {(modalMode === 'details' || Boolean(submitSuccess) || selectedItem.status !== 'AVAILABLE' || activeQuota >= 3) && (
               <footer className="catalog-modal-footer">
                 <button
