@@ -1,6 +1,8 @@
 import { execFileSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
+import { createRequire } from 'node:module';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { ItemStatus, LoanStatus, PrismaClient, Role } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import type { Express } from 'express';
@@ -63,7 +65,12 @@ describe('API-S3-05: Custodian Analytics summary', () => {
     const db = new URL(resolveAndValidateTestDatabaseUrl({ TEST_DATABASE_URL: process.env.TEST_DATABASE_URL }));
     db.searchParams.set('schema', schema);
     vi.stubEnv('DATABASE_URL', db.toString());
-    execFileSync('npm', ['run', 'db:migrate'], {
+    // Run the installed CLI with Node so migration setup does not depend on an npm shell shim.
+    const require = createRequire(import.meta.url);
+    const prismaManifest = require.resolve('prisma/package.json');
+    const { bin } = require(prismaManifest) as { bin: { prisma: string } };
+    const prismaCli = resolve(dirname(prismaManifest), bin.prisma);
+    execFileSync(process.execPath, [prismaCli, 'migrate', 'deploy'], {
       cwd: fileURLToPath(new URL('../../../', import.meta.url)),
       env: { ...process.env, DATABASE_URL: db.toString() },
     });
