@@ -1,4 +1,4 @@
-import { ItemCondition, ItemStatus, LoanStatus, RequestStatus, Role } from '@prisma/client';
+import { ItemCondition, ItemStatus, LoanStatus, Prisma, RequestStatus, Role } from '@prisma/client';
 import { prisma } from '../prisma.js';
 import {
   DAY_MS,
@@ -42,6 +42,60 @@ export interface ExpireStaleHooks {
 }
 
 export class CustodianService {
+  static async getAnalyticsSummary(now: Date) {
+    const { statusCounts, categoryCounts, overdueLoanCount, rankedItems } = await prisma.$transaction(async (tx) => {
+      const statusCounts = await tx.equipmentItem.groupBy({ by: ['status'], _count: { _all: true } });
+      const categoryCounts = await tx.equipmentItem.groupBy({
+        by: ['category'],
+        _count: { _all: true },
+        orderBy: { category: 'asc' },
+      });
+      const overdueLoanCount = await tx.loan.count({
+        where: {
+          OR: [
+            { status: LoanStatus.OVERDUE },
+            { status: LoanStatus.ACTIVE, dueDate: { lt: now } },
+          ],
+        },
+      });
+      const rankedItems = await tx.equipmentItem.findMany({
+        where: { loans: { some: {} } },
+        orderBy: [{ loans: { _count: 'desc' } }, { assetTag: 'asc' }],
+        take: 5,
+        select: { assetTag: true, name: true, category: true, _count: { select: { loans: true } } },
+      });
+      return { statusCounts, categoryCounts, overdueLoanCount, rankedItems };
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+
+    const byStatus = {
+      AVAILABLE: 0,
+      RESERVED: 0,
+      CHECKED_OUT: 0,
+      MAINTENANCE: 0,
+      RETIRED: 0,
+    };
+    let totalItems = 0;
+    for (const { status, _count } of statusCounts) {
+      byStatus[status] = _count._all;
+      totalItems += _count._all;
+    }
+
+    const checkedOutItems = byStatus.CHECKED_OUT;
+    const deployableItems = byStatus.AVAILABLE + byStatus.RESERVED + checkedOutItems;
+    return {
+      inventory: {
+        totalItems,
+        byStatus,
+        byCategory: categoryCounts.map(({ category, _count }) => ({ category, count: _count._all })),
+      },
+      utilization: { checkedOutItems, deployableItems, ratio: deployableItems ? checkedOutItems / deployableItems : 0 },
+      overdueLoanCount,
+      topBorrowedItems: rankedItems.map(({ assetTag, name, category, _count }) => ({
+        assetTag, name, category, loanCount: _count.loans,
+      })),
+    };
+  }
+
   static async getDeskData() {
     const now = new Date();
     const [requests, openLoans] = await Promise.all([

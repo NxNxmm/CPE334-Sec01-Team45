@@ -136,10 +136,8 @@ describe('API-S3-05: Custodian Analytics summary', () => {
         },
         utilization: { checkedOutItems: 3, deployableItems: 5, ratio: 0.6 },
         overdueLoanCount: 2,
-        topBorrowedItems: [[c, 3], [a, 2], [d, 2], [e, 1], [f, 1]].map(([item, loanCount]) => {
-          const { assetTag, name, category } = item as typeof a;
-          return { assetTag, name, category, loanCount };
-        }),
+        topBorrowedItems: ([[c, 3], [a, 2], [d, 2], [e, 1], [f, 1]] as const)
+          .map(([{ assetTag, name, category }, loanCount]) => ({ assetTag, name, category, loanCount })),
       },
       meta: { timestamp: now.toISOString() },
     });

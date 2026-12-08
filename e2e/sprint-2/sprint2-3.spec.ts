@@ -235,4 +235,31 @@ test.describe('Sprint 2 & Sprint 3 Phase 1 E2E Workflows', () => {
     }
     await signOut(page);
   });
+
+  test('UI-S3-02: Custodian can read Analytics without overflow and Borrower cannot access it', async ({ page }) => {
+    await signIn(page, 'custodian@cpe.kmutt.ac.th');
+    const reportResponse = page.waitForResponse((response) =>
+      new URL(response.url()).pathname === '/api/v1/custodian/reports/summary'
+    );
+    await page.getByRole('button', { name: 'Analytics', exact: true }).click();
+    const report = await reportResponse;
+    expect(report.status()).toBe(200);
+
+    const panel = page.getByRole('region', { name: 'Custodian Analytics' });
+    await expect(panel.getByText('Utilization', { exact: true })).toBeVisible();
+    await expect(panel.getByText('Overdue loans', { exact: true })).toBeVisible();
+    await expect(panel.getByRole('heading', { name: 'Top borrowed equipment' })).toBeVisible();
+
+    for (const viewport of [{ width: 375, height: 812 }, { width: 768, height: 1024 }, { width: 1280, height: 800 }]) {
+      await page.setViewportSize(viewport);
+      await expect(page.getByRole('button', { name: 'Analytics', exact: true })).toBeInViewport();
+      await expect(panel).toBeVisible();
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    }
+
+    await signOut(page);
+    await signIn(page, borrowerEmail);
+    await expect(page.getByRole('button', { name: /sign out/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Analytics', exact: true })).toHaveCount(0);
+  });
 });
