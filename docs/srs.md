@@ -4,7 +4,7 @@
 
 **Document ID:** `SRS-01`  
 **Version:** `1.4.0` (Final Delivery FR-21 Contract Revision)  
-**Status:** FR-21 contract for review (`#73`)  
+**Status:** FR-21 implemented in the staging candidate (`#73`); final release verification pending  
 **Course:** CPE 334 Software Engineering (Semester 1/2026)  
 **Deliverable:** Final Delivery — Updated Product Baseline  
 **Due Date:** 13 December 2026 at 23:59  
