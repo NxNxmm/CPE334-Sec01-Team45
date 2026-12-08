@@ -3,9 +3,9 @@
 ## CPE Equipment & Hardware Inventory and Borrowing System (EquipFlow)
 
 **Document ID:** `TRACE-01`  
-**Version:** `1.4.0` (Deliverable 2 Verified Implementation — Issue `#68`)  
-**Status:** Updated with Sprint 2 & Sprint 3 Phase 1 Verification Results (`#68`)  
-**Deliverable:** Project Deliverable 2 — Part D  
+**Version:** `1.5.0` (Final Delivery FR-21 Contract Revision)  
+**Status:** FR-21 verification planned (`#73`); Deliverable 2 results retained (`#68`)  
+**Deliverable:** Final Delivery — Requirements and Verification Traceability  
 
 ---
 
@@ -41,7 +41,7 @@ This complete project traceability matrix maps all Functional Requirements (`FR-
 | **FR-18** | Functional | `F-06` | Sprint 2 | `AC-S2-14` | `API-S2-14`, `UI-S2-02`, `UI-S2-03` | `server/tests/sprint-2/sprint2-3.api.test.ts` (`API-S2-14`), `client/tests/sprint-2/sprint2-3.ui.test.tsx` (`UI-S2-02`), `e2e/sprint-2/sprint2-3.spec.ts` (`E2E-S2-01`) | `PASS (#68)` |
 | **FR-19** | Functional | `F-07` | Sprint 2 | `AC-S2-16` | `API-S2-16`, `UI-S2-01`, `E2E-S2-01` | `server/tests/sprint-2/sprint2-3.api.test.ts` (`API-S2-16`), `client/tests/sprint-2/sprint2-3.ui.test.tsx` (`UI-S2-01`), `e2e/sprint-2/sprint2-3.spec.ts` (`E2E-S2-01`) | `PASS (#68)` |
 | **FR-20** | Functional | `F-08` (Phase 1) | Sprint 3 (D2) | `AC-S3-01..03` | `API-S3-01..02`, `UI-S3-01`, `E2E-S2-02` | `server/tests/sprint-2/sprint2-3.api.test.ts` (`API-S3-01..02`), `client/tests/sprint-2/sprint2-3.ui.test.tsx` (`UI-S3-01`), `e2e/sprint-2/sprint2-3.spec.ts` (`E2E-S2-02`) | `PASS (#68)` |
-| **FR-21** | Functional | `F-08` (Phase 2) | Sprint 3 (Final) | `AC-S3-05`, `AC-S3-06` | `API-S3-05`, `UI-S3-02`, `UAT-FINAL-01` | Not yet implemented (`GET /api/v1/custodian/reports/summary`) | `Planned for Final Delivery (13 Dec)` |
+| **FR-21** | Functional | `F-08` (Phase 2) | Sprint 3 (Final) | `AC-S3-05`, `AC-S3-06` | `API-S3-05`, `UI-S3-02`, `UAT-FINAL-01` | [Planned API, UI and independent UAT scenarios](./sprints/sprint-2/tests.md#32-remaining-for-final-delivery-before-13-dec-2026--fr-21-uat) for inventory counts, utilization, overdue, ranking, access and UI states | `PLANNED — Not executed (#73)` |
 | **BR-01** | Business Rule | `F-03, F-04, F-05` | Sprint 1 / 2 | `AC-S2-03`, `AC-S2-09` | `TEST-RULE-01`, `API-S2-03`, `API-S2-10` | `server/tests/sprint-1/requests.api.test.ts` (`API-01-14..15`), `server/tests/sprint-2/sprint2-3.api.test.ts` (`API-S2-03`, `API-S2-10`) | `PASS (#68)` |
 | **BR-02** | Business Rule | `F-03, F-04` | Sprint 1 / 2 | `AC-S2-10` | `TEST-RULE-02`, `API-S2-10` | `server/tests/sprint-1/checkout.api.test.ts` (`API-01-24..25`), `e2e/sprint-1/rejection-rules.spec.ts` (`E2E-01-02`), `sprint2-3.api.test.ts` (`API-S2-10`) | `PASS (#68)` |
 | **BR-03** | Business Rule | `F-04` | Sprint 1 / 2 | `AC-S2-10`, `AC-S2-18` | `TEST-RULE-03`, `API-S2-10`, `API-S2-17` | `server/tests/sprint-1/checkout.api.test.ts` (`API-01-26`), `e2e/sprint-1/access-control.spec.ts`, `sprint2-3.api.test.ts` (`API-S2-17`) | `PASS (#68)` |

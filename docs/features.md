@@ -3,9 +3,9 @@
 ## CPE Equipment & Hardware Inventory and Borrowing System (EquipFlow)
 
 **Document ID:** `FEAT-01`  
-**Version:** `1.3.2` (PR `#69` Review Revision)  
-**Status:** Updated for Review (`#67`)  
-**Deliverable:** Project Deliverable 2 — Updated Feature Inventory  
+**Version:** `1.4.0` (Final Delivery FR-21 Contract Revision)  
+**Status:** FR-21 contract for review (`#73`)  
+**Deliverable:** Final Delivery — Updated Feature Inventory  
 
 ---
 
@@ -92,5 +92,5 @@ The EquipFlow platform is partitioned into eight (8) discrete functional feature
 ### F-08: Inventory Audit History & Custodial Reporting
 
 * **Scope in Sprint 3 Phase 1 (Deliverable 2):** Atomic append-only `AuditLog` persistence across all 10 domain state transitions (`ITEM_CREATED`, `ITEM_STATUS_UPDATED`, `REQUEST_SUBMITTED`, `REQUEST_CANCELLED`, `REQUEST_REJECTED`, `REQUEST_EXPIRED`, `CHECKOUT_RECORDED`, `WALKIN_CHECKOUT`, `LOAN_MARKED_OVERDUE`, `LOAN_RETURNED`) attributing system-automated transitions to non-login actor `seed_user_system` (`GET /api/v1/custodian/logs` + Custodian Audit History UI tab).
-* **Scope in Sprint 3 Phase 2 (Final Delivery — before 13 Dec 2026):** Summary utilization reporting endpoint (`GET /api/v1/custodian/reports/summary`: utilization rate, category breakdown, most borrowed hardware) and Custodial Analytics dashboard.
+* **Scope in Sprint 3 Phase 2 (Final Delivery — before 13 Dec 2026):** Read-only Custodian Analytics backed by `GET /api/v1/custodian/reports/summary`, with inventory counts by status and category, utilization, overdue loan count, and top borrowed hardware. See [SPEC-S2-S3 §3.3 and §4](./sprints/sprint-2/specification.md).
 * **Mapped Requirements:** `FR-20`, `FR-21`, `BR-08`, `NFR-05`.

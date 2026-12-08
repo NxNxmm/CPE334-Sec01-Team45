@@ -3,11 +3,11 @@
 ## CPE Equipment & Hardware Inventory and Borrowing System (EquipFlow)
 
 **Document ID:** `SPEC-S2-S3`  
-**Version:** `1.0.2` (PR `#69` Review Revision)  
-**Status:** Updated for Review (Contract-First — Issue `#67`)  
+**Version:** `1.1.0` (Final Delivery FR-21 Contract Revision)  
+**Status:** FR-21 contract for review ([#73](https://github.com/NxNxmm/CPE334-Sec01-Team45/issues/73)); Deliverable 2 history retained  
 **Linked Issue:** `#67` (`[D2-1] Define Sprint 2 & Sprint 3 Contracts, Baseline Revision, and Traceability Matrix`)  
 **Implementation Target Issue:** `#68` (`[D2-2]`)  
-**Target Deliverable:** Project Deliverable 2 (Parts B & C — Due 29 November 2026)  
+**Target Deliverables:** Project Deliverable 2 (historical) and Final Delivery (FR-21, 13 December 2026)  
 
 ---
 
@@ -225,9 +225,40 @@ Because `prisma/schema.prisma` binds `AuditLog.entityId` via foreign key to `Equ
   - `limit` (optional integer, default `50`, validated integer `1..200`; non-integer or out-of-range returns `400 INVALID_QUERY`).
 - **Response (`200 OK`):** Array of `AuditLog` rows ordered by `timestamp desc`, including `performedBy: { id, fullName, email, role }` and `item: { id, assetTag, name, category }`.
 
-### 3.3 `GET /api/v1/custodian/reports/summary` (`FR-21` — Planned for Final Delivery before 13 Dec 2026)
-- **Access:** `CUSTODIAN` only.
-- **Planned Scope:** Aggregated inventory counts by `ItemStatus`, utilization ratio (`CHECKED_OUT / deployable assets`), overdue loan count, and top borrowed items for the Final Delivery Custodial Analytics dashboard. Marked explicitly as remaining Sprint 3 scope for 13 December 2026.
+### 3.3 `GET /api/v1/custodian/reports/summary` (`FR-21` — Final Delivery contract)
+
+- **Access:** Existing authentication and `CUSTODIAN` role middleware. Missing credentials return `401 UNAUTHENTICATED`, invalid or expired credentials return `401 INVALID_TOKEN`, revoked credentials return `401 TOKEN_REVOKED`, and a signed-in Borrower receives `403 FORBIDDEN_ROLE`. Authentication and role failures use the existing middleware error shape and disclose no report data.
+- **Request:** Bodyless GET with no query parameters. After the access checks, supplied query parameters return `400 INVALID_QUERY`. A report read failure returns `500 INTERNAL_ERROR` with a generic message and no report data.
+- **Read model:** Compute the metrics from one consistent snapshot of `EquipmentItem` and `Loan` records. Use one UTC timestamp per request for time-based comparisons and the response timestamp. The endpoint performs no writes, creates no audit events, and does not run request expiry or overdue sync. Historical protected fixtures follow the same read rules and stay intact.
+- **Inventory:** `inventory.totalItems` counts all items. `inventory.byStatus` always includes all five status keys with zeroes for absent statuses. `inventory.byCategory` contains one `{ category, count }` row per stored category, sorted by category ascending, counting items of every status including maintenance and retired.
+- **Utilization:** `utilization.checkedOutItems` counts items with status `CHECKED_OUT`. `utilization.deployableItems` includes `AVAILABLE`, `RESERVED`, and `CHECKED_OUT` only. `utilization.ratio` is the numeric fraction `checkedOutItems / deployableItems` in `[0, 1]`, with `0` for a zero denominator. The dashboard converts the fraction to a percentage for display.
+- **Overdue loans:** `overdueLoanCount` counts every `OVERDUE` loan plus each `ACTIVE` loan with `dueDate < timestamp`. Exclude `RETURNED` loans. An active loan due exactly at the timestamp is not overdue. A protected historical active loan can count in this read without a persisted state change.
+- **Ranking:** `topBorrowedItems` contains up to five items with at least one historical `Loan`, ordered by `loanCount` descending and `assetTag` ascending on ties. Each persisted loan counts once, including walk-ins and loans that have been returned. Retired items can appear with historical loans. Pending or rejected requests contribute no count. Fields are `assetTag`, `name`, `category`, and `loanCount`. Borrower identities, individual loan records, and notes are excluded.
+
+**Response (`200 OK` with empty inventory and no loan history):**
+
+```json
+{
+  "success": true,
+  "data": {
+    "inventory": {
+      "totalItems": 0,
+      "byStatus": {
+        "AVAILABLE": 0,
+        "RESERVED": 0,
+        "CHECKED_OUT": 0,
+        "MAINTENANCE": 0,
+        "RETIRED": 0
+      },
+      "byCategory": []
+    },
+    "utilization": { "checkedOutItems": 0, "deployableItems": 0, "ratio": 0 },
+    "overdueLoanCount": 0,
+    "topBorrowedItems": []
+  },
+  "meta": { "timestamp": "2026-12-08T12:00:00.000Z" }
+}
+```
 
 ---
 
@@ -251,6 +282,7 @@ Because `prisma/schema.prisma` binds `AuditLog.entityId` via foreign key to `Equ
      - Inventory status table allowing `AVAILABLE` / `MAINTENANCE` / `RETIRED` toggles (`PATCH /api/v1/custodian/items/:id/status`), disabling status change controls on `RESERVED` or `CHECKED_OUT` items (with backend `409` enforcement).
    - **Audit History (`F-08` — Sprint 3 Phase 1):**
      - Filterable timeline table (`action` filter covering all 10 actions + refresh) backed by `GET /api/v1/custodian/logs` showing timestamp, action badge, asset tag, actor (`performedBy`, showing `System Automation` cleanly for `seed_user_system`), and summary details.
+   - **Analytics (`F-08` Phase 2):** Add a Custodian-only workspace tab. On entry it loads the report and displays the status and category breakdowns, utilization percentage, overdue count, and ranked hardware. Provide a loading indicator, explicit empty category/ranking messages, and an error message with a retry control. Failed requests must not be presented as zero-valued results. The panel and its controls remain usable without page-level horizontal overflow at 375, 768, and 1280 px.
 
 ---
 
@@ -283,8 +315,8 @@ Because `prisma/schema.prisma` binds `AuditLog.entityId` via foreign key to `Equ
 - **AC-S3-02 (`FR-20`, `NFR-02`):** `GET /api/v1/custodian/logs` returns newest-first audit entries with actor & item metadata, supports `action`/`itemId`/`limit` filtering, and enforces `401` / `403` (`BORROWER` denied).
 - **AC-S3-03 (`FR-20`, UI):** Custodian Audit History tab renders persisted audit events and updates live after operations.
 - **AC-S3-04 (`NFR-05`):** Audit logs, returned loans, and inventory updates persist across fresh DB client reconnection / server restart and live Cloud Run verification.
-- **AC-S3-05 (`FR-21` — Final Delivery):** `GET /api/v1/custodian/reports/summary` returns utilization metrics *(Contracted for Final Delivery before 13 Dec 2026)*.
-- **AC-S3-06 (`FR-21` — Final Delivery):** Custodial Analytics UI & independent Final UAT sign-off completed *(Planned before 13 Dec 2026)*.
+- **AC-S3-05 (`FR-21` — Final Delivery):** The Custodian-only summary route returns the exact read-only report in §3.3, including consistent counts, time boundary, stable ranking, and empty results. Access and request failures return the specified status and disclose no report data. Verification: `API-S3-05`.
+- **AC-S3-06 (`FR-21` — Final Delivery):** The Custodian Analytics panel presents the returned metrics and handles loading, empty data, errors and retry at the viewports in §4. The deployed workflow is independently verified on the assessed version. Verification: `UI-S3-02` and the Analytics case in `UAT-FINAL-01`.
 
 ### Definition of Done (Deliverable 2)
 1. Contracts (`SPEC-S2-S3`, `STS-S2-S3`, `SRS-01`, `FEAT-01`, `SDS-SYS-01`, `TRACE-01`) merged on staging before implementation PR merges.

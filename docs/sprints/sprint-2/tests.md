@@ -3,8 +3,8 @@
 ## CPE Equipment & Hardware Inventory and Borrowing System (EquipFlow)
 
 **Document ID:** `STS-S2-S3`  
-**Version:** `1.1.0` (TDD GREEN Verified — Issue `#68`)  
-**Status:** Verified GREEN for Sprint 2 & Sprint 3 Phase 1 (`#68`); Phase 2 (`FR-21`) Planned for Final Delivery  
+**Version:** `1.2.0` (Final Delivery FR-21 Test Specification)  
+**Status:** FR-21 checks planned ([#73](https://github.com/NxNxmm/CPE334-Sec01-Team45/issues/73)); Phase 1 results retained from `#68`  
 **Linked Specification:** [Sprint 2 & Sprint 3 Specification](./specification.md)  
 
 ---
@@ -74,9 +74,34 @@
 
 | Test ID | Feature / Req | Planned Scenario | Target Milestone | Current Status |
 | :--- | :--- | :--- | :--- | :--- |
-| **API-S3-05** | `F-08` / `FR-21` | `GET /api/v1/custodian/reports/summary` validates utilization ratio, overdue count, and category counts (`CUSTODIAN` only). | Final Delivery (13 Dec) | **Planned — Not Yet Implemented** |
-| **UI-S3-02** | `F-08` / `FR-21` | Custodian Analytics panel renders summary metrics from `reports/summary` without overflow. | Final Delivery (13 Dec) | **Planned — Not Yet Implemented** |
-| **UAT-FINAL-01** | Full System | Independent Lab 6-style full regression & partner UAT retest on final deployed release candidate. | Final Delivery (13 Dec) | **Planned — Not Yet Executed** |
+| **API-S3-05** | `F-08` / `FR-21`, `AC-S3-05` | Exercise the seeded aggregate, ranking, zero-denominator and empty-data cases below. Verify the access matrix, invalid query, generic read failure and read-only behavior. | Final Delivery (13 Dec) | **Planned — Not Yet Executed** |
+| **UI-S3-02** | `F-08` / `FR-21`, `AC-S3-06` | Mock full, loading, zero/empty and failed-then-retried responses. Verify all metrics, ranking order and retry; verify browser layout at 375, 768 and 1280 px and that Borrower has no Analytics tab. | Final Delivery (13 Dec) | **Planned — Not Yet Executed** |
+| **UAT-FINAL-01** | Full System, including `AC-S3-06` | Independent Lab 6-style retest on the final deployment. For Analytics, compare the panel against known synthetic inventory/loans, verify a Borrower is denied the API, and record the expected/actual results, tester, URL, assessed SHA or tag, Cloud Run revision and evidence. | Final Delivery (13 Dec) | **Planned — Not Yet Executed** |
+
+#### API-S3-05 fixture and assertions
+
+Use an isolated test database with no other inventory or loans in scope. Freeze the clock at `2026-12-08T12:00:00.000Z`. Use synthetic asset tags and users.
+
+| Asset tag | Category | Inventory status | Loan history |
+| :--- | :--- | :--- | :--- |
+| `EQ-01` | Measurement | AVAILABLE | 2 RETURNED |
+| `EQ-02` | Measurement | RESERVED | No loans; one pending request |
+| `EQ-03` | Measurement | CHECKED_OUT | 2 RETURNED; 1 ACTIVE due one millisecond before the clock |
+| `EQ-04` | Measurement | MAINTENANCE | No loans |
+| `EQ-05` | FPGA | CHECKED_OUT | 1 RETURNED; 1 OVERDUE walk-in |
+| `EQ-06` | FPGA | CHECKED_OUT | 1 ACTIVE due exactly at the clock |
+| `EQ-07` | FPGA | RETIRED | 1 RETURNED |
+
+- Expect `200`, total 7, and counts AVAILABLE 1, RESERVED 1, CHECKED_OUT 3, MAINTENANCE 1, RETIRED 1. Category rows are FPGA 3 then Measurement 4. Utilization is `3 / 5 = 0.6`, overdue count is 2, and ranking is EQ-03 (3), EQ-01 (2), EQ-05 (2), EQ-06 (1), EQ-07 (1). Give a returned loan a past due date to verify its exclusion from overdue metrics.
+- Add a separate six-item tie with one returned loan per item and assert only the first five asset tags in ascending order are returned. With only maintenance or retired inventory and no loans, assert a zero denominator and ratio while inventory counts remain populated. With no inventory or loans, assert the exact empty response in [SPEC-S2-S3 §3.3](./specification.md#33-get-apiv1custodianreportssummary-fr-21--final-delivery-contract).
+- Assert missing, invalid/expired and revoked token cases return the respective `401` codes and Borrower receives `403 FORBIDDEN_ROLE`. A signed-in Custodian sending `?limit=1` receives `400 INVALID_QUERY`. Simulate a report read failure and verify a generic `500 INTERNAL_ERROR`. Assert there is no report data in error responses.
+- Compare equipment, loan, request and audit records before and after the successful GET and rejected requests. Assert unchanged rows and no new audit events. Verify the success payload contains no individual loan records or borrower fields.
+
+#### UI-S3-02 assertions
+
+- Use the seeded response values above. Assert the status/category counts, utilization shown as 60%, overdue count 2, and all five items in response order.
+- Assert a pending response shows loading. Assert valid empty results display zeroes and explicit empty category/ranking messages. Simulate a failed load, assert an error with retry and no misleading zero-valued results, then retry with a successful response and verify the metrics.
+- At each contracted width, assert the Analytics panel and actions are reachable and the document has no horizontal overflow.
 
 ---
 
