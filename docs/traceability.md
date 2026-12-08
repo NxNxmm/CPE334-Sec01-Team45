@@ -4,7 +4,7 @@
 
 **Document ID:** `TRACE-01`  
 **Version:** `1.5.0` (Final Delivery FR-21 Contract Revision)  
-**Status:** FR-21 verification planned (`#73`); Deliverable 2 results retained (`#68`)  
+**Status:** FR-21 local implementation verified (`#73`); Deliverable 2 results retained (`#68`)  
 **Deliverable:** Final Delivery — Requirements and Verification Traceability  
 
 ---
@@ -13,7 +13,7 @@
 
 This complete project traceability matrix maps all Functional Requirements (`FR-01`–`FR-21`), Business Rules (`BR-01`–`BR-08`), and Non-Functional Requirements (`NFR-01`–`NFR-06`) from the [Software Requirements Specification](./srs.md) through their Features ([Feature Inventory](./features.md)), Acceptance Criteria, Planned Verification Cases, Exact Repository Test Files & Test IDs, and Honest Execution Status.
 
-* **Disclosure Convention:** Sprint 1 & Lab 7 maintained checks carry observed `PASS` status (`v0.2.1-lab7` & regression on `#68`). Sprint 2 and Sprint 3 Phase 1 (`FR-20`) tests carry `PASS (#68)` with exact observed files and suite outputs ([tdd-green.log](./sprints/sprint-2/evidence/tdd-green.log)). Remaining Final Delivery items (`FR-21`, `UAT-FINAL-01`) remain explicitly disclosed as `Planned for Final Delivery (before 13 Dec 2026)`.
+* **Disclosure Convention:** Sprint 1 & Lab 7 maintained checks carry observed `PASS` status (`v0.2.1-lab7` & regression on `#68`). Sprint 2 and Sprint 3 Phase 1 (`FR-20`) tests carry `PASS (#68)` with exact observed files and suite outputs ([tdd-green.log](./sprints/sprint-2/evidence/tdd-green.log)). FR-21 local results are linked to the tested implementation commit. Final release UAT remains pending.
 
 ---
 
@@ -41,7 +41,7 @@ This complete project traceability matrix maps all Functional Requirements (`FR-
 | **FR-18** | Functional | `F-06` | Sprint 2 | `AC-S2-14` | `API-S2-14`, `UI-S2-02`, `UI-S2-03` | `server/tests/sprint-2/sprint2-3.api.test.ts` (`API-S2-14`), `client/tests/sprint-2/sprint2-3.ui.test.tsx` (`UI-S2-02`), `e2e/sprint-2/sprint2-3.spec.ts` (`E2E-S2-01`) | `PASS (#68)` |
 | **FR-19** | Functional | `F-07` | Sprint 2 | `AC-S2-16` | `API-S2-16`, `UI-S2-01`, `E2E-S2-01` | `server/tests/sprint-2/sprint2-3.api.test.ts` (`API-S2-16`), `client/tests/sprint-2/sprint2-3.ui.test.tsx` (`UI-S2-01`), `e2e/sprint-2/sprint2-3.spec.ts` (`E2E-S2-01`) | `PASS (#68)` |
 | **FR-20** | Functional | `F-08` (Phase 1) | Sprint 3 (D2) | `AC-S3-01..03` | `API-S3-01..02`, `UI-S3-01`, `E2E-S2-02` | `server/tests/sprint-2/sprint2-3.api.test.ts` (`API-S3-01..02`), `client/tests/sprint-2/sprint2-3.ui.test.tsx` (`UI-S3-01`), `e2e/sprint-2/sprint2-3.spec.ts` (`E2E-S2-02`) | `PASS (#68)` |
-| **FR-21** | Functional | `F-08` (Phase 2) | Sprint 3 (Final) | `AC-S3-05`, `AC-S3-06` | `API-S3-05`, `UI-S3-02`, `UAT-FINAL-01` | [Planned API, UI and independent UAT scenarios](./sprints/sprint-2/tests.md#32-remaining-for-final-delivery-before-13-dec-2026--fr-21-uat) for inventory counts, utilization, overdue, ranking, access and UI states | `PLANNED — Not executed (#73)` |
+| **FR-21** | Functional | `F-08` (Phase 2) | Sprint 3 (Final) | `AC-S3-05`, `AC-S3-06` | `API-S3-05`, `UI-S3-02`, `UAT-FINAL-01` | `server/tests/sprint-2/fr21.analytics.api.test.ts`, `client/tests/sprint-2/fr21.analytics.ui.test.tsx`, and `e2e/sprint-2/sprint2-3.spec.ts` ([execution record](./sprints/sprint-2/tests.md#5-fr-21-implementation-verification-73)) | `Local PASS (a4e8b19); UAT-FINAL-01 pending` |
 | **BR-01** | Business Rule | `F-03, F-04, F-05` | Sprint 1 / 2 | `AC-S2-03`, `AC-S2-09` | `TEST-RULE-01`, `API-S2-03`, `API-S2-10` | `server/tests/sprint-1/requests.api.test.ts` (`API-01-14..15`), `server/tests/sprint-2/sprint2-3.api.test.ts` (`API-S2-03`, `API-S2-10`) | `PASS (#68)` |
 | **BR-02** | Business Rule | `F-03, F-04` | Sprint 1 / 2 | `AC-S2-10` | `TEST-RULE-02`, `API-S2-10` | `server/tests/sprint-1/checkout.api.test.ts` (`API-01-24..25`), `e2e/sprint-1/rejection-rules.spec.ts` (`E2E-01-02`), `sprint2-3.api.test.ts` (`API-S2-10`) | `PASS (#68)` |
 | **BR-03** | Business Rule | `F-04` | Sprint 1 / 2 | `AC-S2-10`, `AC-S2-18` | `TEST-RULE-03`, `API-S2-10`, `API-S2-17` | `server/tests/sprint-1/checkout.api.test.ts` (`API-01-26`), `e2e/sprint-1/access-control.spec.ts`, `sprint2-3.api.test.ts` (`API-S2-17`) | `PASS (#68)` |
@@ -66,7 +66,7 @@ This complete project traceability matrix maps all Functional Requirements (`FR-
 | **Sprint 1 (incl. Lab 7)** | `F-01`, `F-02` (read), `F-03` (req), `F-04` (core) | `FR-01`–`FR-06`, `FR-09`–`FR-11`, `FR-13`, `FR-14` | `BR-01`–`BR-05` (calc/save), `BR-08` | `NFR-01`, `NFR-02`, `NFR-03`, `NFR-05` | **Completed, Deployed & Regression Passed (`#68`)** |
 | **Sprint 2** | `F-02` (manage), `F-03` (cancel), `F-04` (walk-in/reject), `F-05`, `F-06`, `F-07` | `FR-07`, `FR-08`, `FR-12`, `FR-15`–`FR-19` | `BR-04` (open loans & lock), `BR-05` (overdue), `BR-06`, `BR-07` | `NFR-02`, `NFR-03`, `NFR-04`, `NFR-06` | **Implemented & Verified (`68/68` API, `30/30` UI, `8/8` E2E)** |
 | **Sprint 3 (Phase 1 — D2)** | `F-08` (`AuditLog` persistence + Log Viewer) | `FR-20` | `BR-08` | `NFR-02`, `NFR-05` | **FR-20 / NFR-02 Verified (`#68`); NFR-05 Partial (`API-S3-03` item+`ITEM_CREATED` fresh-client PASS; returned-loan reconnection, server restart & live `AC-S3-04` unverified)** |
-| **Sprint 3 (Phase 2 — Final)** | `F-08` (Summary Reporting) + Full Regression & UAT | `FR-21`, Full Compliance | Full Compliance | Full Regression, `TD-01`–`TD-04` | **Planned for Final Delivery (Due 13 Dec 2026)** |
+| **Sprint 3 (Phase 2 — Final)** | `F-08` (Summary Reporting) + Full Regression & UAT | `FR-21`, Full Compliance | Full Compliance | Full Regression, `TD-01`–`TD-04` | **FR-21 local PASS (`a4e8b19`); final QA, release and UAT pending** |
 
 ---
 

@@ -4,7 +4,7 @@
 
 **Document ID:** `FEAT-01`  
 **Version:** `1.4.0` (Final Delivery FR-21 Contract Revision)  
-**Status:** FR-21 contract for review (`#73`)  
+**Status:** FR-21 implemented in the staging candidate (`#73`); final release verification pending  
 **Deliverable:** Final Delivery — Updated Feature Inventory  
 
 ---

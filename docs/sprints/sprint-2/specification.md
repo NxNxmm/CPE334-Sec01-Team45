@@ -4,7 +4,7 @@
 
 **Document ID:** `SPEC-S2-S3`  
 **Version:** `1.1.0` (Final Delivery FR-21 Contract Revision)  
-**Status:** FR-21 contract for review ([#73](https://github.com/NxNxmm/CPE334-Sec01-Team45/issues/73)); Deliverable 2 history retained  
+**Status:** FR-21 implemented in the staging candidate ([#73](https://github.com/NxNxmm/CPE334-Sec01-Team45/issues/73)); Deliverable 2 history retained  
 **Linked Issue:** `#67` (`[D2-1] Define Sprint 2 & Sprint 3 Contracts, Baseline Revision, and Traceability Matrix`)  
 **Implementation Target Issue:** `#68` (`[D2-2]`)  
 **Target Deliverables:** Project Deliverable 2 (historical) and Final Delivery (FR-21, 13 December 2026)  
@@ -31,7 +31,7 @@
 - **Sprint 2 Full Delivery (Part B — Required Complete):** `F-02` (Manage: `FR-07`, `FR-08`), `F-03` (Cancel: `FR-12`), `F-04` (Walk-in & Reject: `FR-15`, `FR-16`), `F-05` (Return & Condition: `FR-17`, `BR-07`), `F-06` (Overdue & 48h Expiration: `FR-18`, `BR-05`, `BR-06`), `F-07` (Catalog Search & Filter: `FR-19`, `NFR-04`, `NFR-06`).
 - **Sprint 3 Contracted Scope (Part C):**
   - **Phase 1 — Implemented & Tested in Deliverable 2 (`FR-20`, `BR-08`, `NFR-05`):** Append-only `AuditLog` persistence atomically written inside every state-mutating transaction across all 10 domain transitions + `GET /api/v1/custodian/logs` + Custodian Audit History UI tab.
-  - **Phase 2 — Planned for Final Delivery before 13 Dec 2026 (`FR-21`):** `GET /api/v1/custodian/reports/summary` utilization dashboard & analytics UI + full system UAT/retest.
+  - **Phase 2 — Final Delivery (`FR-21`):** Summary API and Analytics UI implemented and tested locally. Full system UAT/retest is pending on the final deployment.
 
 ---
 
