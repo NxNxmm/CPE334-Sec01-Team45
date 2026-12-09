@@ -4,14 +4,14 @@
 
 **Document ID:** `STS-S2-S3`  
 **Version:** `1.2.0` (Final Delivery FR-21 Test Specification)  
-**Status:** FR-21 local automated checks passed ([#73](https://github.com/NxNxmm/CPE334-Sec01-Team45/issues/73)); final UAT pending; Phase 1 results retained from `#68`  
+**Status:** Local final-candidate regression passed ([#73](https://github.com/NxNxmm/CPE334-Sec01-Team45/issues/73)); deployed acceptance pending; Deliverable 2 results retained from `#68`  
 **Linked Specification:** [Sprint 2 & Sprint 3 Specification](./specification.md)  
 
 ---
 
 ## 1. Test Strategy & Verification Environment
 
-- **Backend Integration & Domain Rules (`server/tests/sprint-2/sprint2-3.api.test.ts`):** Executed via Vitest + Supertest against isolated PostgreSQL test database (`TEST_DATABASE_URL`, `equipflow_test`). Covers HTTP `200`/`201`/`400`/`401`/`403`/`404`/`409`, atomic transactions, shared `BR-04` quota locking, fixed-clock `BR-06` 48h boundaries & protected fixtures, all 10 `AuditLog` actions, persistence of a newly created `EquipmentItem` and `ITEM_CREATED` `AuditLog` across a second fresh `PrismaClient` (`API-S3-03`; returned-loan reconnection, server restart, and live write-persistence are tracked separately as unverified), and `NFR-04` p95 latency benchmark.
+- **Backend Integration & Domain Rules (`server/tests/sprint-2/sprint2-3.api.test.ts`):** Executed via Vitest + Supertest against isolated PostgreSQL test database (`TEST_DATABASE_URL`, `equipflow_test`). Covers HTTP `200`/`201`/`400`/`401`/`403`/`404`/`409`, atomic transactions, shared `BR-04` quota locking, fixed-clock `BR-06` 48h boundaries & protected fixtures, all 10 `AuditLog` actions, persistence of a synthetic item, returned loan, and audit trail across a fresh `PrismaClient` and a server-process restart on the local final candidate (`API-S3-03`, §6), and `NFR-04` catalog and checkout p95 benchmarks. Final Cloud Run persistence is pending.
 - **Frontend Component Tests (`client/tests/sprint-2/sprint2-3.ui.test.tsx`):** Vitest + React Testing Library verifying `Catalog.tsx`, `MyRequests.tsx`, `CustodianDesk.tsx` (Operations Desk, Walk-in, Reject, Return, Inventory Manager, Audit History tabs), validation states, and badge rendering.
 - **End-to-End & Responsive Tests (`e2e/sprint-2/sprint2-3.spec.ts`):** Playwright Chromium verifying real browser journeys across Borrower and Custodian roles plus viewport checks (`375x812`, `768x1024`, `1280x800`) proving zero horizontal overflow (`NFR-06`).
 - **Final Delivery:** `API-S3-05` and `UI-S3-02` were outside Deliverable 2. Their local implementation results are in §5. `UAT-FINAL-01` awaits the final deployment.
@@ -67,7 +67,7 @@
 | :--- | :--- | :--- | :--- | :--- |
 | **API-S3-01** | `F-08` / `FR-20`, `BR-08` | **Complete 10-Transition Atomic Audit & `4xx` Outcome Coverage:** Trigger all 10 transitions (`ITEM_CREATED`, `ITEM_STATUS_UPDATED`, `REQUEST_SUBMITTED`, `REQUEST_CANCELLED`, `REQUEST_REJECTED`, `REQUEST_EXPIRED`, `CHECKOUT_RECORDED`, `WALKIN_CHECKOUT`, `LOAN_MARKED_OVERDUE`, `LOAN_RETURNED`), purely rejected no-op `4xx` calls, and a committed `>= 48h` boundary expiry (`409 REQUEST_EXPIRED`). | Committed transitions write atomic `AuditLog` with exact `entityId`, distinct subject IDs, and actor (`user`/`custodian`/`seed_user_system`); rejected no-ops write **0** audit rows; committed boundary expiry (`409 REQUEST_EXPIRED`) writes **1** `REQUEST_EXPIRED` (`seed_user_system`) audit row and **0** cancel/reject/checkout rows. | `PASS (#68)` |
 | **API-S3-02** | `F-08` / `FR-20`, `NFR-02` | Query `GET /api/v1/custodian/logs?action=...&itemId=...&limit=10` as Custodian, Borrower, and Anonymous; test invalid `limit`. | `200 OK` newest-first for Custodian; `403` for Borrower; `401` for Anonymous; `400 INVALID_QUERY` on invalid `limit`. | `PASS (#68)` |
-| **API-S3-03** | `F-08` / `AC-S3-04`, `NFR-05` | **Fresh-Client Persistence Check (Created Item & Audit):** Create an `EquipmentItem` via `POST /api/v1/custodian/items`, open a second fresh `PrismaClient`, and verify the persisted `EquipmentItem` and its `ITEM_CREATED` `AuditLog` record. (Contracted `AC-S3-04` returned-loan reconnection, server restart, and live Cloud Run persistence are not exercised by this test.) | Created `EquipmentItem` and `ITEM_CREATED` `AuditLog` persist and read back via fresh `PrismaClient`; returned-loan reconnection, server process restart, and live Cloud Run `AC-S3-04` persistence remain explicitly unverified. | `Partial Local PASS (created item + ITEM_CREATED via fresh PrismaClient #68); Returned-loan reconnection, server restart & live AC-S3-04 Not Verified (20/20 live smoke PASS only)` |
+| **API-S3-03** | `F-08` / `AC-S3-04`, `NFR-05` | **Deliverable 2 scope (#68):** Read back a created item and its `ITEM_CREATED` audit through a fresh client. **Final candidate (§6):** Create, walk in and return a synthetic item, then restart the HTTP server on the same database and open a fresh Prisma client. | On the final candidate, the restarted server reads the same item and return audit ID. The fresh client retrieves the exact `RETURNED` loan, its return timestamp, and its audit trail without a reset or reseed. | `Local PASS (b3a5426); final Cloud Run persistence pending (UAT-FINAL-01I)` |
 | **UI-S3-01** | `F-08` / `FR-20` | Render `CustodianDesk.tsx` Audit History tab with log payload (including `seed_user_system`) and switch `action` filter. | Audit entries render asset tag, action badge, actor name (`System Automation` for `seed_user_system`), and timestamp cleanly. | `PASS (#68)` |
 
 ### 3.2 Final Delivery Verification (`FR-21`, UAT)
@@ -76,7 +76,7 @@
 | :--- | :--- | :--- | :--- | :--- |
 | **API-S3-05** | `F-08` / `FR-21`, `AC-S3-05` | Exercise the seeded aggregate, ranking, zero-denominator and empty-data cases below. Verify the access matrix, invalid query, generic read failure and read-only behavior. | Final Delivery (13 Dec) | **Local PASS — see §5** |
 | **UI-S3-02** | `F-08` / `FR-21`, `AC-S3-06` | Mock full, loading, zero/empty and failed-then-retried responses. Verify all metrics, ranking order and retry; verify browser layout at 375, 768 and 1280 px and that Borrower has no Analytics tab. | Final Delivery (13 Dec) | **Local PASS — see §5** |
-| **UAT-FINAL-01** | Full System, including `AC-S3-06` | Independent Lab 6-style retest on the final deployment. For Analytics, compare the panel against known synthetic inventory/loans, verify a Borrower is denied the API, and record the expected/actual results, tester, URL, assessed SHA or tag, Cloud Run revision and evidence. | Final Delivery (13 Dec) | **Planned — Not Yet Executed** |
+| **UAT-FINAL-01** | Full System, including `AC-S3-06` | [Independent Lab 6-style retest on the final deployment](../../final-delivery/uat-plan.md). For Analytics, compare the panel against known synthetic inventory/loans, verify a Borrower is denied the API, and record the expected/actual results, tester, URL, assessed SHA or tag, Cloud Run revision and evidence. | Final Delivery (13 Dec) | **Planned — Not Yet Executed** |
 
 #### API-S3-05 fixture and assertions
 
@@ -113,7 +113,7 @@ Use an isolated test database with no other inventory or loans in scope. Freeze 
   - `npm test` (PostgreSQL `equipflow_test`) → **6/6 files, 68/68 passed** (`0` failed, `0` skipped)
   - `npm run test:client` → **6/6 files, 30/30 passed** (`0` failed, `0` skipped)
   - `npm run test:e2e` (Full Chromium regression) → **8/8 passed** (`5/5` Sprint 1 access-control/checkout/override/layout/rejection + `3/3` Sprint 2/3 journeys & responsive viewports, `0` failed, `0` skipped)
-- **Live Cloud Run Verification Scope:** Executed 20/20 non-destructive live smoke & retained-fixture checks `PASS` on `main` (`e2740518bd996285c135f9df42b59143d56674ed`, tag `v0.3.0-sprint2`, Cloud Run revision `equipflow-00012-wrs`, preserving `CPE-OSC-002`, `CPE-FPG-001`, and `seed_loan_checked_out`) — see [post-deploy-live-check.txt](./evidence/post-deploy-live-check.txt). **Returned-loan (`RETURNED` / `LOAN_RETURNED` audit) persistence across fresh-client reconnection, server process restart persistence, and live Cloud Run `AC-S3-04` write-persistence are NOT VERIFIED** (`API-S3-03` locally verified only created `EquipmentItem` + `ITEM_CREATED` `AuditLog` through a second fresh `PrismaClient`; production kept non-destructive with `logs returned=0`).
+- **Deliverable 2 Cloud Run Smoke Run (Historical):** Executed 20/20 non-destructive live smoke & retained-fixture checks `PASS` on `main` (`e2740518bd996285c135f9df42b59143d56674ed`, tag `v0.3.0-sprint2`, Cloud Run revision `equipflow-00012-wrs`, preserving `CPE-OSC-002`, `CPE-FPG-001`, and `seed_loan_checked_out`) — see [post-deploy-live-check.txt](./evidence/post-deploy-live-check.txt). The Deliverable 2 run covered smoke and retained-fixture checks (`logs returned=0`). At that checkpoint `API-S3-03` covered local item and `ITEM_CREATED` read-back only. The expanded local returned-loan and restart results are in §6; final Cloud Run persistence is pending.
 - **Deliverable 2 Exclusions:** The remaining `AC-S3-04` persistence checks, `FR-21` tests, and `UAT-FINAL-01` were unexecuted at Deliverable 2. See §5 for the later FR-21 implementation run.
 
 ## 5. FR-21 Implementation Verification (#73)
@@ -121,4 +121,23 @@ Use an isolated test database with no other inventory or loans in scope. Freeze 
 - **RED (`cf637ba`):** `npm test -- fr21.analytics.api.test.ts` had 5 failures. The seeded aggregate check returned `404` where it expected `200` (`AssertionError: expected 404 to be 200`). `npm run test:client -- fr21.analytics.ui.test.tsx` had 3 failures (`Unable to find an accessible element with the role "button" and name "Analytics"`).
 - **GREEN re-verification (`1756fc0`, macOS, Node.js 24 and isolated PostgreSQL 16):** `npm run build` passed. `npm test` passed 73/73 (including all five `API-S3-05` cases). `npm run test:client` passed 33/33 (including all three `UI-S3-02` component cases). `npm run test:e2e` passed 9/9 on Chromium. The Browser `UI-S3-02` case exercised the real summary endpoint, confirmed the panel at 375, 768 and 1280 px without horizontal overflow, and confirmed Borrower has no Analytics button. No tests were skipped in these runs.
 - **Test setup portability:** The first GREEN implementation was `a4e8b19`. The re-verification above includes the review fix that launches the installed Prisma CLI directly with Node, avoiding the Windows npm command shim. The rerun was on macOS.
-- **Pending:** `UAT-FINAL-01` on the final deployed build, plus the previously identified `AC-S3-04` returned-loan reconnection, restart, and live redeployment checks. These results are local implementation evidence.
+- **Scope of this run:** The FR-21 implementation run did not include independent deployed UAT or the expanded `AC-S3-04` persistence check. See §6 for the later local final-candidate regression.
+
+## 6. Local final-candidate regression (#73)
+
+**Tested code and workflow:** `b3a54263e2a51b7a855ee09fde99c53bf9087019` on macOS, Node.js 24 and isolated PostgreSQL 16. The Docker Compose configuration parsed successfully. Local database setup used PostgreSQL 16 directly; the container runtime check runs in GitHub Actions.
+
+| Verification | Command or case | Observed result |
+| --- | --- | --- |
+| Fresh setup and build | `npm ci`, `npm run db:validate`, `npm run db:migrate`, `npm run db:seed`, `npm run build` | PASS. Migration deployed to a fresh local database, seed completed, and both workspaces built. |
+| Server regression | `npm run test --workspace server -- --disableConsoleIntercept --reporter=verbose` | 73/73 PASS, zero failed or skipped. Includes the new checkout benchmark and process restart assertions. |
+| Client regression | `npm run test:client` | 33/33 PASS, zero failed or skipped. |
+| Chromium regression | `npm run test:e2e` | 9/9 PASS, zero failed or skipped. Includes Analytics availability and overflow at 375/768/1280 px. |
+| NFR-04 catalog | `PERF-S2-01` | p95 **1.47 ms** with 20 filtered HTTP requests on 55 synthetic items. |
+| NFR-04 normal checkout | `PERF-S2-02` | p95 **2.79 ms** with 20 successful checkouts on the same dataset. Fixture creation and returns are outside the timed requests. Both p95 values use nearest rank and meet `< 200 ms`. |
+| NFR-02 / FR-11 backend access | `API-S2-05/06`, `API-S2-17`, `API-S3-05` | Re-ran wrong-owner and role restrictions, unauthenticated access, revoked token denial and no report data on rejected Analytics requests. |
+| NFR-05 local persistence | Expanded `API-S3-03` | Created synthetic item, walked in and returned the loan via HTTP. The first process exited. A second process serving the same DB read the same item and return audit ID. A fresh Prisma client read the exact `RETURNED` loan, return timestamp and its audit trail. No reset or reseed between reads. |
+
+**Delivery debt:** `TD-01` is addressed by installing and running Chromium inside `test-and-docker`. `TD-02` is addressed by updating the PostgreSQL/test DB setup and verification steps in README. `TD-03` retains the client fallback map until its maintenance can be consolidated with the backend policy. `TD-04` retains manual closure so final issues can be reconciled after release evidence is recorded.
+
+**Pending on the assessed deployment:** Cloud Run persistence and independent [`UAT-FINAL-01`](../../final-delivery/uat-plan.md), with actual tester, tested release, outcomes and evidence. No result is recorded for either on the new live release yet.
