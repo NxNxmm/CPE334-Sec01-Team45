@@ -1,9 +1,13 @@
+import { fork } from 'node:child_process';
+import { once } from 'node:events';
+import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import { ItemCondition, ItemStatus, LoanStatus, PrismaClient, RequestStatus, Role } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import { app } from '../../src/app.js';
 import { CustodianService } from '../../src/services/custodian.service.js';
+import { resolveAndValidateTestDatabaseUrl } from '../../src/config/test-db.js';
 
 const prisma = new PrismaClient();
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -899,7 +903,7 @@ describe('Sprint 2 & Sprint 3 Phase 1 Contracts (Features F-02..F-08)', () => {
     }
   });
 
-  it('PERF-S2-01: filtered catalog query meets p95 < 200ms across 55+ items', async () => {
+  it('PERF-S2-01/02: filtered catalog and normal checkout meet p95 < 200 ms with 55 seeded items', async () => {
     const perfPrefix = `PERF-S2-${Date.now()}`;
     const createdRows = Array.from({ length: 55 }, (_, i) => ({
       id: `${perfPrefix}-id-${i}`,
@@ -924,9 +928,43 @@ describe('Sprint 2 & Sprint 3 Phase 1 Contracts (Features F-02..F-08)', () => {
       expect(res.body.data.length).toBe(55);
     }
 
-    samples.sort((a, b) => a - b);
-    const p95 = samples[Math.ceil(samples.length * 0.95) - 1];
-    expect(p95).toBeLessThan(200);
+    const checkoutSamples: number[] = [];
+    const borrower = await prisma.user.create({
+      data: {
+        email: `${perfPrefix.toLowerCase()}@cpe.kmutt.ac.th`,
+        passwordHash: await bcrypt.hash('Password123!', 10),
+        fullName: 'Checkout Benchmark Borrower',
+        studentOrStaffId: perfPrefix,
+        role: Role.BORROWER,
+      },
+    });
+    userIds.push(borrower.id);
+
+    for (const { id: itemId } of createdRows.slice(0, 20)) {
+      await prisma.equipmentItem.update({ where: { id: itemId }, data: { status: ItemStatus.RESERVED } });
+      const pending = await prisma.borrowRequest.create({
+        data: { itemId, borrowerId: borrower.id, status: RequestStatus.PENDING },
+      });
+      const start = performance.now();
+      const checkout = await request(app).post('/api/v1/custodian/checkouts')
+        .set('Authorization', `Bearer ${custodianToken}`).send({ requestId: pending.id });
+      checkoutSamples.push(performance.now() - start);
+      expect(checkout.status).toBe(201);
+      expect(checkout.body.data).toMatchObject({ itemId, requestId: pending.id, status: LoanStatus.ACTIVE });
+
+      // Close each synthetic loan outside the timed checkout to keep the borrower within quota.
+      const returned = await request(app).post('/api/v1/custodian/returns')
+        .set('Authorization', `Bearer ${custodianToken}`)
+        .send({ loanId: checkout.body.data.id, returnCondition: 'GOOD' });
+      expect(returned.status).toBe(200);
+    }
+
+    for (const [caseId, timings] of [['PERF-S2-01', samples], ['PERF-S2-02', checkoutSamples]] as const) {
+      timings.sort((a, b) => a - b);
+      const p95 = timings[Math.ceil(timings.length * 0.95) - 1];
+      console.info(`${caseId}: p95=${p95.toFixed(2)} ms (n=${timings.length}, 55 synthetic items, threshold <200 ms)`);
+      expect(p95).toBeLessThan(200);
+    }
   });
 
   it('API-S3-01 & API-S3-02: audits REQUEST_SUBMITTED, CHECKOUT_RECORDED, and queries GET /api/v1/custodian/logs', async () => {
@@ -976,30 +1014,106 @@ describe('Sprint 2 & Sprint 3 Phase 1 Contracts (Features F-02..F-08)', () => {
     expect([401, 403]).toContain(sysLogin.status);
   });
 
-  it('API-S3-03: persists created assets, returned loans, and AuditLogs across fresh DB client reconnection', async () => {
+  it('API-S3-03: persists the item, returned loan and audit trail across a fresh DB client and server restart', async () => {
     const suffix = `${Date.now()}-${Math.random().toString(16).slice(2, 6)}`;
-    const createRes = await request(app)
-      .post('/api/v1/custodian/items')
-      .set('Authorization', `Bearer ${custodianToken}`)
-      .send({
-        assetTag: `CPE-PERS-${suffix}`,
-        name: 'Persistence Probe',
-        category: 'Microcontrollers',
-        serialNumber: `PERS-${suffix}`,
-      });
-    expect(createRes.status).toBe(201);
-    const createdItemId = createRes.body.data.id as string;
-    itemIds.push(createdItemId);
+    const testDatabaseUrl = resolveAndValidateTestDatabaseUrl({ TEST_DATABASE_URL: process.env.TEST_DATABASE_URL });
+    const assetTag = `CPE-PERS-${suffix}`;
+    const auth = `Bearer ${custodianToken}`;
+    const borrower = await prisma.user.create({
+      data: {
+        email: `persistence-${suffix}@cpe.kmutt.ac.th`,
+        passwordHash: await bcrypt.hash('Password123!', 10),
+        fullName: 'Persistence Probe Borrower',
+        studentOrStaffId: `PERS-${suffix}`,
+        role: Role.BORROWER,
+      },
+    });
+    userIds.push(borrower.id);
 
-    const freshClient = new PrismaClient();
-    await freshClient.$connect();
+    async function withServer<T>(verify: (api: ReturnType<typeof request>) => Promise<T>) {
+      const child = fork(fileURLToPath(new URL('../support/persistence-server.mjs', import.meta.url)), {
+        execArgv: ['--import', 'tsx'],
+        env: { ...process.env, DATABASE_URL: testDatabaseUrl },
+        stdio: ['ignore', 'ignore', 'inherit', 'ipc'],
+      });
+      const finished = once(child, 'exit');
+      // The exit promise may reject before the listener reaches cleanup when spawning fails.
+      void finished.catch(() => {});
+      try {
+        const [port] = await Promise.race([
+          once(child, 'message', { signal: AbortSignal.timeout(8000) }),
+          finished.then(([code, signal]) => {
+            throw new Error(`Persistence server stopped before listening (${code ?? signal})`);
+          }),
+        ]);
+        expect(typeof port).toBe('number');
+        const api = request(`http://127.0.0.1:${port}`);
+        const ready = await api.get('/api/ready').timeout(5000);
+        expect(ready.status).toBe(200);
+        return await verify(api);
+      } finally {
+        child.kill();
+        await finished;
+      }
+    }
+
+    async function readViaHttp(api: ReturnType<typeof request>, itemId: string, loanId: string) {
+      const item = await api.get(`/api/v1/items/${itemId}`).set('Authorization', auth).timeout(5000);
+      expect(item.status).toBe(200);
+      expect(item.body.data).toMatchObject({ id: itemId, assetTag, status: 'AVAILABLE', condition: 'GOOD' });
+
+      const audit = await api.get('/api/v1/custodian/logs')
+        .query({ itemId, action: 'LOAN_RETURNED' }).set('Authorization', auth).timeout(5000);
+      expect(audit.status).toBe(200);
+      expect(audit.body.data).toHaveLength(1);
+      const [record] = audit.body.data;
+      expect(record).toMatchObject({ action: 'LOAN_RETURNED', entityId: itemId });
+      expect(JSON.parse(record.details)).toMatchObject({ loanId, toStatus: 'RETURNED' });
+      return { item: item.body.data, auditId: record.id };
+    }
+
+    const before = await withServer(async (api) => {
+      const created = await api.post('/api/v1/custodian/items').set('Authorization', auth).timeout(5000)
+        .send({ assetTag, name: 'Persistence Probe', category: 'Microcontrollers', serialNumber: `PERS-${suffix}` });
+      expect(created.status).toBe(201);
+      const itemId = created.body.data.id as string;
+      itemIds.push(itemId);
+
+      const checkout = await api.post('/api/v1/custodian/checkouts/walk-in').set('Authorization', auth).timeout(5000)
+        .send({ itemId, borrowerId: borrower.id });
+      expect(checkout.status).toBe(201);
+      const loanId = checkout.body.data.id as string;
+
+      const returned = await api.post('/api/v1/custodian/returns').set('Authorization', auth).timeout(5000)
+        .send({ loanId, returnCondition: 'GOOD' });
+      expect(returned.status).toBe(200);
+
+      return { itemId, loanId, returnedAt: returned.body.data.returnedAt, ...await readViaHttp(api, itemId, loanId) };
+    });
+
+    // No DB reset or reseed occurs between the two separate HTTP server processes.
+    expect(await withServer((api) => readViaHttp(api, before.itemId, before.loanId)))
+      .toEqual({ item: before.item, auditId: before.auditId });
+
+    const freshClient = new PrismaClient({ datasources: { db: { url: testDatabaseUrl } } });
     try {
-      const persistedItem = await freshClient.equipmentItem.findUnique({ where: { id: createdItemId } });
-      const persistedAudit = await freshClient.auditLog.findFirst({ where: { entityId: createdItemId, action: 'ITEM_CREATED' } });
-      expect(persistedItem?.assetTag).toBe(`CPE-PERS-${suffix}`);
-      expect(persistedAudit).not.toBeNull();
+      const [item, loan, audit] = await Promise.all([
+        freshClient.equipmentItem.findUniqueOrThrow({ where: { id: before.itemId } }),
+        freshClient.loan.findUniqueOrThrow({ where: { id: before.loanId } }),
+        freshClient.auditLog.findMany({ where: { entityId: before.itemId }, orderBy: { action: 'asc' } }),
+      ]);
+      expect(item).toMatchObject({ assetTag, status: 'AVAILABLE', condition: 'GOOD' });
+      expect(loan).toMatchObject({
+        itemId: before.itemId,
+        status: LoanStatus.RETURNED,
+        returnedAt: new Date(before.returnedAt),
+        returnCondition: 'GOOD',
+      });
+      expect(audit.map(({ action }) => action)).toEqual(['ITEM_CREATED', 'LOAN_RETURNED', 'WALKIN_CHECKOUT']);
+      expect(audit[1].id).toBe(before.auditId);
+      expect(JSON.parse(audit[1].details!)).toMatchObject({ loanId: before.loanId, toStatus: 'RETURNED' });
     } finally {
       await freshClient.$disconnect();
     }
-  });
+  }, 30_000);
 });
