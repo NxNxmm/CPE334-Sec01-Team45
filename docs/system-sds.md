@@ -3,10 +3,10 @@
 ## CPE Equipment & Hardware Inventory and Borrowing System (EquipFlow)
 
 **Document ID:** `SDS-SYS-01`  
-**Version:** `1.3.3` (Deliverable 2 Verified Baseline — Issue `#68`)  
-**Status:** Verified for Deliverable 2 (`#68`)  
-**Deliverable:** Project Deliverable 2 — Updated System-Level SDS  
-**Due Date:** 29 November 2026 at 23:59 (Aligned with LEB2)  
+**Version:** `1.4.0` (Final Delivery FR-21 Contract Revision)  
+**Status:** FR-21 implemented in the staging candidate (`#73`); final release verification pending  
+**Deliverable:** Final Delivery — Updated System-Level SDS  
+**Due Date:** 13 December 2026 at 23:59  
 
 ---
 
@@ -242,7 +242,7 @@ The UI provides distinct views based on authenticated role identity:
           ├── Tab 1: Operations Desk (Walk-in Checkout modal, 48h Expiry Sweep, Overdue Sync, Approve/Reject, Process Return)
           ├── Tab 2: Inventory Manager (Add Equipment form, AVAILABLE | MAINTENANCE | RETIRED status controls) [Sprint 2]
           ├── Tab 3: Audit History (Filterable append-only AuditLog viewer, seed_user_system -> System Automation) [Sprint 3 Phase 1]
-          └── Custodial Analytics Summary [Sprint 3 Phase 2 — Planned for Final Delivery]
+          └── Tab 4: Analytics (Read-only inventory and lending summary) [Sprint 3 Phase 2]
 ```
 
 ### 3.2 Shared UI Behaviors
@@ -320,7 +320,7 @@ All endpoints strictly use the `/api/v1/` prefix:
 | `POST /api/v1/custodian/items` | Denied (401) | Denied (403) | **Allowed** | Custodian registers new equipment asset (`409` on duplicate tag/serial) | Sprint 2 |
 | `PATCH /api/v1/custodian/items/:id/status` | Denied (401) | Denied (403) | **Allowed** | Custodian marks item `AVAILABLE`, `MAINTENANCE`, or `RETIRED` (`409` if reserved/checked out) | Sprint 2 |
 | `GET /api/v1/custodian/logs` | Denied (401) | Denied (403) | **Allowed** | Filterable append-only `AuditLog` history (`FR-20`) | Sprint 3 (Phase 1) |
-| `GET /api/v1/custodian/reports/summary` | Denied (401) | Denied (403) | **Allowed** | Utilization & overdue summary metrics (`FR-21`, Planned for Final Delivery) | Sprint 3 (Phase 2) |
+| `GET /api/v1/custodian/reports/summary` | Denied (401) | Denied (403) | **Allowed** | Read-only Analytics summary from `EquipmentItem` and `Loan` (`FR-21`, [SPEC-S2-S3 §3.3](./sprints/sprint-2/specification.md#33-get-apiv1custodianreportssummary-fr-21--final-delivery-contract)) | Sprint 3 (Phase 2) |
 
 ### 3.5 Single JWT Transport & Per-Token Revocation Contract
 

@@ -183,3 +183,18 @@ custodianRouter.get('/logs', requireAuth, requireRole(Role.CUSTODIAN), async (re
     sendCustodianError(res, error, 'Unable to load audit logs.');
   }
 });
+
+custodianRouter.get('/reports/summary', requireAuth, requireRole(Role.CUSTODIAN), async (req, res) => {
+  if (Object.keys(req.query).length > 0) {
+    sendCustodianError(res, { status: 400, code: 'INVALID_QUERY' }, 'This report does not accept query parameters.');
+    return;
+  }
+
+  const now = new Date();
+  try {
+    const data = await CustodianService.getAnalyticsSummary(now);
+    res.status(200).json({ success: true, data, meta: { timestamp: now.toISOString() } });
+  } catch {
+    sendCustodianError(res, undefined, 'Unable to load the analytics summary.');
+  }
+});

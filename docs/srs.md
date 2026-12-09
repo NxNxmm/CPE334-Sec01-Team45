@@ -3,11 +3,11 @@
 ## CPE Equipment & Hardware Inventory and Borrowing System (EquipFlow)
 
 **Document ID:** `SRS-01`  
-**Version:** `1.3.0` (Sprint 2 & Sprint 3 Baseline Update — Issue `#67`)  
-**Status:** Updated for Deliverable 2 (`#67`)  
+**Version:** `1.4.0` (Final Delivery FR-21 Contract Revision)  
+**Status:** FR-21 implemented in the staging candidate (`#73`); final release verification pending  
 **Course:** CPE 334 Software Engineering (Semester 1/2026)  
-**Deliverable:** Project Deliverable 2 — Updated Product Baseline  
-**Due Date:** 29 November 2026 at 23:59 (Aligned with LEB2)  
+**Deliverable:** Final Delivery — Updated Product Baseline  
+**Due Date:** 13 December 2026 at 23:59  
 **Assigned Theme:** Theme 2 — Inventory and Borrowing System  
 
 ---
@@ -101,7 +101,7 @@ This causes critical operational problems:
 * **FR-18 (Overdue Tracking & Badges - Sprint 2):** The system shall evaluate active loans against their persisted `dueDate` (`dueDate < now()`), transition delinquent loans to `OVERDUE`, compute overdue duration, and render overdue warning badges on borrower and custodian views.
 * **FR-19 (Catalog Search & Filtering - Sprint 2):** The system shall support query filtering on `GET /api/v1/items?search=&category=&status=` matching `name`, `assetTag`, `modelNumber`, and `description` case-insensitively while filtering by category and availability status.
 * **FR-20 (Append-Only Audit Trail & Log Viewer - Sprint 3 Phase 1):** The system shall record append-only `AuditLog` events (actor, target item, action, details, timestamp) on all state transitions and expose `GET /api/v1/custodian/logs` (Custodian-only) plus an Audit History UI view.
-* **FR-21 (Custodial Utilization Reporting - Sprint 3 Phase 2 / Final Delivery):** The system shall provide aggregated inventory utilization, category breakdown, and top-borrowed statistics via `GET /api/v1/custodian/reports/summary` (scheduled for Final Delivery before 13 December 2026).
+* **FR-21 (Custodial Utilization Reporting - Sprint 3 Phase 2 / Final Delivery):** The system shall provide a read-only, Custodian-only inventory and lending summary via `GET /api/v1/custodian/reports/summary` and display it in the Custodian Analytics panel. It includes counts by inventory status and category, the share of deployable equipment checked out, overdue open loans, and the most borrowed items by recorded loans. See [SPEC-S2-S3 §3.3 and §4](./sprints/sprint-2/specification.md) for calculations, access, and UI behavior.
 
 ---
 

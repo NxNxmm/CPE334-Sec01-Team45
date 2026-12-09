@@ -76,6 +76,12 @@ jobs:
       - name: Run client UI component tests
         run: npm run test:client
 
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Chromium end-to-end regression
+        run: npm run test:e2e
+
       - name: Build production Docker image (default runtime stage)
         run: docker build -t equipflow:ci-${{ github.sha }} .
 
@@ -136,5 +142,5 @@ jobs:
             echo "## CI Verification Summary (\`test-and-docker\`)"
             echo "- **Tested Commit SHA:** \`${{ github.sha }}\`"
             echo "- **Event:** \`${{ github.event_name }}\` (\`${{ github.ref_name }}\`)"
-            echo "- **Checks Passed:** \`npm ci\`, \`db:validate\`, \`db:migrate\`, \`db:seed\`, \`npm run build\`, \`npm test\`, \`npm run test:client\`, \`docker build\`, non-root UID check, \`/api/health\`, \`/api/ready\`, and borrower sign-in."
+            echo "- **Checks Passed:** \`npm ci\`, \`db:validate\`, \`db:migrate\`, \`db:seed\`, \`npm run build\`, \`npm test\`, \`npm run test:client\`, \`docker build\`, non-root UID check, \`/api/health\`, \`/api/ready\`, borrower sign-in, and Chromium E2E."
           } >> "$GITHUB_STEP_SUMMARY"

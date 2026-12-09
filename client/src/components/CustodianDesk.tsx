@@ -1,4 +1,5 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { CustodianAnalytics } from './CustodianAnalytics.js';
 import { formatDueDateBangkok, getFallbackLoanPolicy, LoanPolicy } from '../utils/loanPolicy.js';
 
 interface DeskRequest {
@@ -59,7 +60,7 @@ interface CustodianDeskProps {
   token: string;
 }
 
-type DeskTab = 'desk' | 'inventory' | 'logs';
+type DeskTab = 'desk' | 'inventory' | 'logs' | 'analytics';
 
 const AUDIT_ACTIONS = [
   'ITEM_CREATED',
@@ -508,6 +509,13 @@ export function CustodianDesk({ token }: CustodianDeskProps) {
         >
           Audit History
         </button>
+        <button
+          type="button"
+          className={`btn ${activeTab === 'analytics' ? 'btn-primary' : 'btn-details'}`}
+          onClick={() => setActiveTab('analytics')}
+        >
+          Analytics
+        </button>
       </div>
 
       {successMessage && <p className="custodian-success" role="status">{successMessage}</p>}
@@ -773,6 +781,8 @@ export function CustodianDesk({ token }: CustodianDeskProps) {
           )}
         </section>
       )}
+
+      {activeTab === 'analytics' && <CustodianAnalytics key={token} token={token} />}
 
       {/* Existing Request Checkout Modal */}
       {selectedRequest && (
