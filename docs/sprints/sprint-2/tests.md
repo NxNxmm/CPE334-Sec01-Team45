@@ -4,7 +4,7 @@
 
 **Document ID:** `STS-S2-S3`  
 **Version:** `1.2.0` (Final Delivery FR-21 Test Specification)  
-**Status:** FR-21 local automated checks passed ([#73](https://github.com/NxNxmm/CPE334-Sec01-Team45/issues/73)); final UAT pending; Phase 1 results retained from `#68`  
+**Status:** Local final-candidate regression passed ([#73](https://github.com/NxNxmm/CPE334-Sec01-Team45/issues/73)); deployed acceptance pending; Deliverable 2 results retained from `#68`  
 **Linked Specification:** [Sprint 2 & Sprint 3 Specification](./specification.md)  
 
 ---
@@ -76,7 +76,7 @@
 | :--- | :--- | :--- | :--- | :--- |
 | **API-S3-05** | `F-08` / `FR-21`, `AC-S3-05` | Exercise the seeded aggregate, ranking, zero-denominator and empty-data cases below. Verify the access matrix, invalid query, generic read failure and read-only behavior. | Final Delivery (13 Dec) | **Local PASS — see §5** |
 | **UI-S3-02** | `F-08` / `FR-21`, `AC-S3-06` | Mock full, loading, zero/empty and failed-then-retried responses. Verify all metrics, ranking order and retry; verify browser layout at 375, 768 and 1280 px and that Borrower has no Analytics tab. | Final Delivery (13 Dec) | **Local PASS — see §5** |
-| **UAT-FINAL-01** | Full System, including `AC-S3-06` | Independent Lab 6-style retest on the final deployment. For Analytics, compare the panel against known synthetic inventory/loans, verify a Borrower is denied the API, and record the expected/actual results, tester, URL, assessed SHA or tag, Cloud Run revision and evidence. | Final Delivery (13 Dec) | **Planned — Not Yet Executed** |
+| **UAT-FINAL-01** | Full System, including `AC-S3-06` | [Independent Lab 6-style retest on the final deployment](../../final-delivery/uat-plan.md). For Analytics, compare the panel against known synthetic inventory/loans, verify a Borrower is denied the API, and record the expected/actual results, tester, URL, assessed SHA or tag, Cloud Run revision and evidence. | Final Delivery (13 Dec) | **Planned — Not Yet Executed** |
 
 #### API-S3-05 fixture and assertions
 
@@ -121,4 +121,23 @@ Use an isolated test database with no other inventory or loans in scope. Freeze 
 - **RED (`cf637ba`):** `npm test -- fr21.analytics.api.test.ts` had 5 failures. The seeded aggregate check returned `404` where it expected `200` (`AssertionError: expected 404 to be 200`). `npm run test:client -- fr21.analytics.ui.test.tsx` had 3 failures (`Unable to find an accessible element with the role "button" and name "Analytics"`).
 - **GREEN re-verification (`1756fc0`, macOS, Node.js 24 and isolated PostgreSQL 16):** `npm run build` passed. `npm test` passed 73/73 (including all five `API-S3-05` cases). `npm run test:client` passed 33/33 (including all three `UI-S3-02` component cases). `npm run test:e2e` passed 9/9 on Chromium. The Browser `UI-S3-02` case exercised the real summary endpoint, confirmed the panel at 375, 768 and 1280 px without horizontal overflow, and confirmed Borrower has no Analytics button. No tests were skipped in these runs.
 - **Test setup portability:** The first GREEN implementation was `a4e8b19`. The re-verification above includes the review fix that launches the installed Prisma CLI directly with Node, avoiding the Windows npm command shim. The rerun was on macOS.
-- **Pending:** `UAT-FINAL-01` on the final deployed build, plus the previously identified `AC-S3-04` returned-loan reconnection, restart, and live redeployment checks. These results are local implementation evidence.
+- **Scope of this run:** The FR-21 implementation run did not include independent deployed UAT or the expanded `AC-S3-04` persistence check. See §6 for the later local final-candidate regression.
+
+## 6. Local final-candidate regression (#73)
+
+**Tested code and workflow:** `b3a54263e2a51b7a855ee09fde99c53bf9087019` on macOS, Node.js 24 and isolated PostgreSQL 16. The Docker Compose configuration parsed successfully. Local database setup used PostgreSQL 16 directly; the container runtime check runs in GitHub Actions.
+
+| Verification | Command or case | Observed result |
+| --- | --- | --- |
+| Fresh setup and build | `npm ci`, `npm run db:validate`, `npm run db:migrate`, `npm run db:seed`, `npm run build` | PASS. Migration deployed to a fresh local database, seed completed, and both workspaces built. |
+| Server regression | `npm run test --workspace server -- --disableConsoleIntercept --reporter=verbose` | 73/73 PASS, zero failed or skipped. Includes the new checkout benchmark and process restart assertions. |
+| Client regression | `npm run test:client` | 33/33 PASS, zero failed or skipped. |
+| Chromium regression | `npm run test:e2e` | 9/9 PASS, zero failed or skipped. Includes Analytics availability and overflow at 375/768/1280 px. |
+| NFR-04 catalog | `PERF-S2-01` | p95 **1.47 ms** with 20 filtered HTTP requests on 55 synthetic items. |
+| NFR-04 normal checkout | `PERF-S2-02` | p95 **2.79 ms** with 20 successful checkouts on the same dataset. Fixture creation and returns are outside the timed requests. Both p95 values use nearest rank and meet `< 200 ms`. |
+| NFR-02 / FR-11 backend access | `API-S2-05/06`, `API-S2-17`, `API-S3-05` | Re-ran wrong-owner and role restrictions, unauthenticated access, revoked token denial and no report data on rejected Analytics requests. |
+| NFR-05 local persistence | Expanded `API-S3-03` | Created synthetic item, walked in and returned the loan via HTTP. The first process exited. A second process serving the same DB read the same item and return audit ID. A fresh Prisma client read the exact `RETURNED` loan, return timestamp and its audit trail. No reset or reseed between reads. |
+
+**Delivery debt:** `TD-01` is addressed by installing and running Chromium inside `test-and-docker`. `TD-02` is addressed by updating the PostgreSQL/test DB setup and verification steps in README. `TD-03` retains the client fallback map until its maintenance can be consolidated with the backend policy. `TD-04` retains manual closure so final issues can be reconciled after release evidence is recorded.
+
+**Pending on the assessed deployment:** Cloud Run persistence and independent [`UAT-FINAL-01`](../../final-delivery/uat-plan.md), with actual tester, tested release, outcomes and evidence. No result is recorded for either on the new live release yet.
